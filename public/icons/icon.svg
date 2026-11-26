@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3498DB"/>
+      <stop offset="100%" stop-color="#1E3A5F"/>
+    </linearGradient>
+    <linearGradient id="bolt" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F4C542"/>
+      <stop offset="100%" stop-color="#FF8C42"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#F4C542" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#F4C542" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="215" r="190" fill="url(#glow)"/>
+  <g stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="10" fill="none">
+    <circle cx="256" cy="215" r="128"/>
+    <circle cx="256" cy="215" r="88" stroke-opacity="0.32"/>
+  </g>
+  <line x1="256" y1="215" x2="352" y2="128" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="256" cy="215" r="18" fill="#F4C542"/>
+  <path d="M232 268 196 344h52l-24 92 88-124h-58l36-44h-58z" fill="url(#bolt)" stroke="none"/>
+</svg>

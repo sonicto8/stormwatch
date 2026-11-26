@@ -1,0 +1,54 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Reportes meteorológicos colaborativos.
+// Expiração lógica: createdAt + 2 horas (filtrada no servidor e no cliente).
+model Report {
+  id            String   @id @default(uuid())
+  deviceId      String
+  type          String
+  note          String?
+  lat           Float
+  lon           Float
+  placeName     String?
+  confirmations Int      @default(0)
+  confirmedBy   String   @default("[]") // JSON array de deviceIds que confirmaram
+  createdAt     DateTime @default(now())
+  expiresAt     DateTime
+
+  @@index([createdAt])
+  @@index([expiresAt])
+}
+
+// Comentários da comunidade em tempo real sobre a situação meteorológica.
+// Difusão instantânea via socket.io; limpeza automática de comentários > 24 h.
+model Comment {
+  id           String   @id @default(uuid())
+  deviceId     String
+  nickname     String
+  message      String
+  lat          Float?
+  lon          Float?
+  placeName    String?
+  weatherLabel String?
+  temperature  Float?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([deviceId])
+}
+
+// Snapshots persistidos da última resposta boa de cada fonte externa,
+// para servir dados em cache quando o upstream falha (ex.: limite diário).
+model WeatherCache {
+  key       String   @id
+  payload   String
+  fetchedAt DateTime
+  updatedAt DateTime @updatedAt
+}

@@ -1,0 +1,507 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * STORMWATCH — Sistema de cores premium (paleta 2026)
+ * Identidade inspirada no céu, clima e natureza:
+ *   Azul Céu      #3498DB  → primária vivida (gradientes, superfícies, ícones)
+ *   Azul Céu A11y #2472B2  → variante acessível da primária para texto pequeno em fundos claros
+ *   Azul Escuro   #1E3A5F  → identidade secundária, cabeçalhos, elementos profundos
+ *   Branco Gelo   #F5F9FC  → fundo principal (tema claro)
+ *   Amarelo Sol   #F4C542  → destaque (sol, UV, realces decorativos)
+ *   Laranja       #FF8C42  → aviso moderado (gradientes); texto acessível #C05621
+ *   Vermelho      #E63946  → alerta crítico (vinhetas/pulsos); texto acessível #D62839
+ *   Cinzento      #2D3436  → texto principal
+ * Gradiente de assinatura: linear 135deg #3498DB → #1E3A5F.
+ * O tema escuro deriva da mesma identidade (navy profundo + azul céu claro).
+ * Geometria: cantos arredondados onde ajudam — chips/pills totalmente
+ * redondos, botões e inputs 10–14px, cartões 18px, diálogos 24px, doca de
+ * navegação 30px — confortável ao toque em iPhone/Android e elegante em PC.
+ * Contornos: as cartas/painéis/botões de conteúdo NÃO têm contorno (fundo +
+ * sombra apenas); o contorno visível fica reservado ao menu e às abas
+ * (classe .nav-outline) e a listas laterais de severidade (border-l).
+ */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-inter), ui-sans-serif, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", monospace;
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  /* Tokens semânticos da aplicação (classes bg-cyan / text-amber / etc.) */
+  --color-cyan: var(--sw-cyan);       /* primária interativa (azul céu acessível) */
+  --color-blue: var(--sw-blue);       /* azul escuro #1E3A5F */
+  --color-violet: var(--sw-violet);   /* azul aço — acento terciário */
+  --color-signal: var(--sw-green);    /* estados positivos (verde natureza) */
+  --color-amber: var(--sw-amber);     /* aviso moderado (laranja) */
+  --color-critical: var(--sw-red);    /* alerta crítico (vermelho) */
+  --color-atmos: var(--sw-text-secondary); /* texto secundário */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-2xl: 24px;
+  --radius-3xl: 30px;
+}
+
+/* ============================== TEMA CLARO (predefinido) ============================== */
+:root {
+  --radius: 1rem;
+
+  /* Cores vivas da identidade — gradientes e superfícies decorativas */
+  --sw-sky-vivid: #3498DB;
+  --sw-deep-vivid: #1E3A5F;
+  --sw-sun-vivid: #F4C542;
+  --sw-orange-vivid: #FF8C42;
+  --sw-red-vivid: #E63946;
+
+  /* Tokens semânticos (texto/ícones com contraste AA sobre fundos claros) */
+  --sw-cyan: #2472B2;
+  --sw-blue: #1E3A5F;
+  --sw-violet: #41729F;
+  --sw-green: #15803D;
+  --sw-amber: #C05621;
+  --sw-red: #D62839;
+  --sw-text-secondary: #4E6580;
+
+  /* Superfícies de vidro */
+  --sw-surface: rgba(255, 255, 255, 0.80);
+  --sw-surface-strong: rgba(255, 255, 255, 0.94);
+  --sw-border: rgba(30, 58, 95, 0.12);
+  --sw-border-strong: rgba(36, 114, 178, 0.35);
+  --sw-glow: rgba(52, 152, 219, 0.14);
+  --sw-shadow: 0 8px 28px rgba(30, 58, 95, 0.10);
+  --sw-shadow-strong: 0 12px 36px rgba(30, 58, 95, 0.14);
+  --sw-inset: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --sw-scrollbar: rgba(30, 58, 95, 0.30);
+
+  /* Tokens shadcn */
+  --background: #F5F9FC;
+  --foreground: #2D3436;
+  --card: var(--sw-surface);
+  --card-foreground: #2D3436;
+  --popover: rgba(255, 255, 255, 0.97);
+  --popover-foreground: #2D3436;
+  --primary: #2472B2;
+  --primary-foreground: #FFFFFF;
+  --secondary: #1E3A5F;
+  --secondary-foreground: #FFFFFF;
+  --muted: rgba(30, 58, 95, 0.06);
+  --muted-foreground: #4E6580;
+  --accent: rgba(52, 152, 219, 0.10);
+  --accent-foreground: #2472B2;
+  --destructive: #D62839;
+  --border: var(--sw-border);
+  --input: rgba(30, 58, 95, 0.14);
+  --ring: rgba(36, 114, 178, 0.55);
+  --sidebar: rgba(255, 255, 255, 0.92);
+  --sidebar-foreground: #2D3436;
+  --sidebar-primary: #2472B2;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: rgba(52, 152, 219, 0.10);
+  --sidebar-accent-foreground: #2472B2;
+  --sidebar-border: var(--sw-border);
+  --sidebar-ring: rgba(36, 114, 178, 0.55);
+
+  /* Cores de gráficos (Recharts lê estas vars via stroke/fill) */
+  --chart-temp: #2472B2;
+  --chart-feels: #C05621;
+  --chart-precip: rgba(30, 58, 95, 0.50);
+  --chart-prob: #15803D;
+  --chart-grid: rgba(30, 58, 95, 0.10);
+  --chart-tick: #4E6580;
+
+  /* Índices de atividade (0–100) */
+  --score-good: #15803D;
+  --score-fair: #2472B2;
+  --score-moderate: #C05621;
+  --score-bad: #D62839;
+}
+
+/* ============================== TEMA ESCURO (variante da mesma identidade) ============================== */
+.dark {
+  --sw-cyan: #4AA9EE;
+  --sw-blue: #9DC3E8;
+  --sw-violet: #6FA8DC;
+  --sw-green: #3BD48F;
+  --sw-amber: #FFA66B;
+  --sw-red: #FF6B7E;
+  --sw-text-secondary: #A7BCD4;
+
+  --sw-surface: rgba(20, 39, 62, 0.75);
+  --sw-surface-strong: rgba(20, 39, 62, 0.93);
+  --sw-border: rgba(167, 188, 212, 0.16);
+  --sw-border-strong: rgba(74, 169, 238, 0.35);
+  --sw-glow: rgba(52, 152, 219, 0.16);
+  --sw-shadow: 0 8px 32px rgba(4, 10, 20, 0.40);
+  --sw-shadow-strong: 0 12px 40px rgba(4, 10, 20, 0.50);
+  --sw-inset: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --sw-scrollbar: rgba(74, 169, 238, 0.30);
+
+  --background: #0C1A2B;
+  --foreground: #EAF2FA;
+  --card: var(--sw-surface);
+  --card-foreground: #EAF2FA;
+  --popover: rgba(14, 28, 46, 0.96);
+  --popover-foreground: #EAF2FA;
+  --primary: #4AA9EE;
+  --primary-foreground: #07131F;
+  --secondary: #16304F;
+  --secondary-foreground: #EAF2FA;
+  --muted: rgba(167, 188, 212, 0.08);
+  --muted-foreground: #A7BCD4;
+  --accent: rgba(74, 169, 238, 0.12);
+  --accent-foreground: #4AA9EE;
+  --destructive: #FF6B7E;
+  --border: var(--sw-border);
+  --input: rgba(167, 188, 212, 0.14);
+  --ring: rgba(74, 169, 238, 0.50);
+  --sidebar: rgba(16, 31, 50, 0.92);
+  --sidebar-foreground: #EAF2FA;
+  --sidebar-primary: #4AA9EE;
+  --sidebar-primary-foreground: #07131F;
+  --sidebar-accent: rgba(74, 169, 238, 0.12);
+  --sidebar-accent-foreground: #4AA9EE;
+  --sidebar-border: var(--sw-border);
+  --sidebar-ring: rgba(74, 169, 238, 0.50);
+
+  --chart-temp: #4AA9EE;
+  --chart-feels: #FFA66B;
+  --chart-precip: rgba(126, 168, 208, 0.60);
+  --chart-prob: #3BD48F;
+  --chart-grid: rgba(167, 188, 212, 0.14);
+  --chart-tick: #A7BCD4;
+
+  --score-good: #3BD48F;
+  --score-fair: #4AA9EE;
+  --score-moderate: #FFA66B;
+  --score-bad: #FF6B7E;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior-y: none;
+  }
+  ::selection {
+    background: rgba(52, 152, 219, 0.22);
+  }
+}
+
+@layer components {
+  /* ————— Vidro premium, SEM contorno (o contorno é exclusivo da navegação) ————— */
+  .glass {
+    background: var(--sw-surface);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    border: 1px solid transparent;
+    box-shadow: var(--sw-shadow), var(--sw-inset);
+  }
+  .glass-strong {
+    background: var(--sw-surface-strong);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid transparent;
+    box-shadow: var(--sw-shadow-strong), var(--sw-inset);
+  }
+  /* Contorno reservado ao menu e às abas (navegação principal). */
+  .nav-outline {
+    border: 1px solid var(--sw-border-strong);
+    box-shadow: var(--sw-shadow-strong), var(--sw-inset), 0 0 24px var(--sw-glow);
+  }
+  .glass-accent {
+    background: linear-gradient(135deg, rgba(52, 152, 219, 0.14), rgba(30, 58, 95, 0.08) 55%, transparent);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    border: 1px solid transparent;
+    box-shadow: var(--sw-shadow), 0 0 24px var(--sw-glow);
+  }
+  .glass-hover {
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms, background-color 220ms;
+  }
+  .glass-hover:hover {
+    transform: translateY(-2px);
+    background: var(--sw-surface-strong);
+    box-shadow: var(--sw-shadow-strong), 0 0 28px var(--sw-glow);
+  }
+  .glass-hover:active {
+    transform: translateY(0);
+    transition-duration: 120ms;
+  }
+
+  /* Brilho de marca: suave no tema escuro, limpo no tema claro */
+  .text-glow-cyan {
+    text-shadow: none;
+  }
+  .dark .text-glow-cyan {
+    text-shadow: 0 0 24px rgba(74, 169, 238, 0.40), 0 0 60px rgba(74, 169, 238, 0.16);
+  }
+
+  /* Gradiente de assinatura da marca (azul escuro → azul céu) */
+  .brand-gradient {
+    background: linear-gradient(135deg, #3498DB 0%, #1E3A5F 100%);
+  }
+  .brand-gradient-soft {
+    background: linear-gradient(135deg, rgba(52, 152, 219, 0.12) 0%, rgba(30, 58, 95, 0.06) 100%);
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  /* ————— Safe areas iOS ————— */
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  /* ————— Scrollbar coerente com a paleta ————— */
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--sw-scrollbar) transparent;
+  }
+  .scroll-thin::-webkit-scrollbar {
+    height: 6px;
+    width: 6px;
+  }
+  .scroll-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scroll-thin::-webkit-scrollbar-thumb {
+    background: var(--sw-scrollbar);
+    border-radius: 999px;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* ————— Pulse de alerta crítico (subtil) ————— */
+  .alert-critical-pulse {
+    animation: alert-pulse 2.4s ease-in-out infinite;
+  }
+}
+
+/* ————— Ícones personalizados do mapa (Leaflet divIcon) ————— */
+.wind-arrow-icon {
+  background: transparent;
+  border: none;
+}
+.grid-label-icon {
+  background: transparent;
+  border: none;
+}
+
+/* ————— Pulse de emergência (painel SOS) ————— */
+.storm-pulse {
+  animation: alert-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes alert-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(230, 57, 70, 0.30); }
+  50% { box-shadow: 0 0 0 6px rgba(230, 57, 70, 0.10); }
+}
+
+/* ————— Animations da atmosfera ————— */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes drift {
+  0% { transform: translateX(-12%); }
+  100% { transform: translateX(112%); }
+}
+@keyframes rainfall {
+  0% { transform: translateY(-18%); opacity: 0; }
+  8% { opacity: var(--drop-opacity, 0.5); }
+  100% { transform: translateY(120vh); opacity: 0; }
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+@keyframes flash {
+  0%, 91%, 100% { opacity: 0; }
+  92% { opacity: 0.55; }
+  93% { opacity: 0.08; }
+  94% { opacity: 0.4; }
+  96% { opacity: 0; }
+}
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+@keyframes sheen {
+  0% { transform: translateX(-120%) skewX(-12deg); }
+  100% { transform: translateX(320%) skewX(-12deg); }
+}
+@keyframes radar-sweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes dash-flow {
+  to { stroke-dashoffset: -24; }
+}
+@keyframes rise {
+  0% { transform: translateY(0) scale(1); opacity: 0.7; }
+  100% { transform: translateY(-16px) scale(1.06); opacity: 0; }
+}
+
+.animate-fade-up {
+  animation: fade-up 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-float-y {
+  animation: float-y 6s ease-in-out infinite;
+}
+.animate-spin-slow {
+  animation: spin-slow 18s linear infinite;
+}
+.animate-sheen {
+  animation: sheen 2.8s ease-in-out infinite;
+}
+
+/* ————— Respeitar prefers-reduced-motion ————— */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .atmosphere-animated {
+    display: none !important;
+  }
+}
+
+/* ————— Meteocons: animações dos ícones meteorológicos ————— */
+.mw-anim .mw-rays {
+  animation: spin-slow 24s linear infinite;
+}
+.mw-anim .mw-breathe {
+  animation: mw-breathe 3.4s ease-in-out infinite;
+  transform-origin: 64px 64px;
+}
+.mw-anim .mw-star {
+  animation: twinkle 2.8s ease-in-out infinite;
+}
+.mw-anim .mw-star-2 {
+  animation-delay: 0.9s;
+}
+.mw-anim .mw-star-3 {
+  animation-delay: 1.7s;
+}
+.mw-anim .mw-cloud-drift {
+  animation: mw-cloud-drift 5.5s ease-in-out infinite;
+}
+.mw-anim .mw-cloud-drift-slow {
+  animation: mw-cloud-drift 8s ease-in-out infinite reverse;
+}
+.mw-anim .mw-drop {
+  animation: mw-drop 1.15s linear infinite;
+}
+.mw-anim .mw-drop-1 {
+  animation-delay: 0.35s;
+}
+.mw-anim .mw-drop-2 {
+  animation-delay: 0.65s;
+}
+.mw-anim .mw-flake {
+  animation: mw-flake 2.6s linear infinite;
+}
+.mw-anim .mw-flake-1 {
+  animation-delay: 0.8s;
+}
+.mw-anim .mw-flake-2 {
+  animation-delay: 1.5s;
+}
+.mw-anim .mw-bolt {
+  animation: mw-bolt 3.2s steps(1) infinite;
+}
+.mw-anim .mw-fog {
+  animation: mw-fog 4.2s ease-in-out infinite alternate;
+}
+.mw-anim .mw-fog-2 {
+  animation-delay: 0.7s;
+  animation-direction: alternate-reverse;
+}
+.mw-anim .mw-fog-3 {
+  animation-delay: 1.3s;
+}
+
+@keyframes mw-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.55; }
+  50% { transform: scale(1.06); opacity: 0.9; }
+}
+@keyframes mw-cloud-drift {
+  0%, 100% { transform: translateX(-3px); }
+  50% { transform: translateX(5px); }
+}
+@keyframes mw-drop {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 0.85; }
+  85% { opacity: 0.85; }
+  100% { transform: translateY(26px); opacity: 0; }
+}
+@keyframes mw-flake {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 0.95; }
+  85% { opacity: 0.95; }
+  100% { transform: translateY(24px); opacity: 0; }
+}
+@keyframes mw-bolt {
+  0%, 62%, 100% { opacity: 1; }
+  64% { opacity: 0.25; }
+  66% { opacity: 1; }
+  72% { opacity: 0.25; }
+  74% { opacity: 1; }
+}
+@keyframes mw-fog {
+  from { transform: translateX(-4px); opacity: 0.55; }
+  to { transform: translateX(6px); opacity: 0.9; }
+}
