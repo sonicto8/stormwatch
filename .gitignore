@@ -62,5 +62,6 @@ server.log
 /agent-ctx/
 /scripts/*
 !/scripts/generate-icons.mjs
+/.zscripts/
 *.db
 *.db-journal
