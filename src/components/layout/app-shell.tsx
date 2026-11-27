@@ -12,6 +12,7 @@ import { AtmosphereBackground, type AtmosphereState } from '@/components/atmosph
 import { BottomNav, DesktopNav, OfflineBanner, TopBar } from '@/components/layout/navigation';
 import { WelcomeScreen } from '@/components/layout/welcome-screen';
 import { ErrorState } from '@/components/shared/states';
+import { WeatherNoticeBanner } from '@/components/shared/weather-notice';
 import { computeAlerts } from '@/lib/engines/alerts';
 import { weatherGroup } from '@/lib/weather-codes';
 import { parseLocalIso } from '@/lib/format';
@@ -130,11 +131,7 @@ export function AppShell() {
           />
           <OfflineBanner fetchedAt={bundle?.fetchedAt ?? null} />
 
-          {weather.data?.notice && (
-            <div className="mx-3 lg:mx-0 mt-2 rounded-md border-l-[3px] border-l-amber bg-amber/8 px-4 py-2 text-[11px] text-amber">
-              {weather.data.notice}
-            </div>
-          )}
+          <WeatherNoticeBanner notice={weather.data?.notice ?? null} />
 
           <AnimatePresence mode="wait" initial={false}>
             <motion.main
