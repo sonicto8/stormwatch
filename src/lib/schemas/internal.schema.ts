@@ -170,6 +170,23 @@ export const gridApiEnvelopeSchema = z.object({
   notice: z.string().nullable(),
 });
 
+/** Condições compactas de uma favorita (barra de troca rápida). */
+export const favoritePointInternalSchema = z.object({
+  latitude: z.number(),
+  longitude: z.number(),
+  temperature: z.number(),
+  weatherCode: z.number(),
+  weatherLabel: z.string(),
+  meteocon: meteoconKeySchema,
+  isDay: z.boolean(),
+  fetchedAt: z.number(),
+});
+
+export const favoritesApiEnvelopeSchema = z.object({
+  data: z.array(favoritePointInternalSchema),
+  notice: z.string().nullable(),
+});
+
 export const geocodingPlaceSchema = z.object({
   id: z.number(),
   name: z.string(),
