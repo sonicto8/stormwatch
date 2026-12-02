@@ -10,6 +10,7 @@ import { useClimateNotifications } from '@/hooks/use-climate-notifications';
 import { useAlertsStream } from '@/hooks/use-alerts-stream';
 import { AtmosphereBackground, type AtmosphereState } from '@/components/atmosphere/atmosphere-background';
 import { BottomNav, DesktopNav, OfflineBanner, TopBar } from '@/components/layout/navigation';
+import { FavoritesBar } from '@/components/layout/favorites-bar';
 import { WelcomeScreen } from '@/components/layout/welcome-screen';
 import { ErrorState } from '@/components/shared/states';
 import { WeatherNoticeBanner } from '@/components/shared/weather-notice';
@@ -131,6 +132,8 @@ export function AppShell() {
           />
           <OfflineBanner fetchedAt={bundle?.fetchedAt ?? null} />
 
+          <FavoritesBar />
+
           <WeatherNoticeBanner notice={weather.data?.notice ?? null} />
 
           <AnimatePresence mode="wait" initial={false}>
@@ -151,6 +154,7 @@ export function AppShell() {
                   loading={weather.isLoading}
                   error={weather.isError ? weather.error.message : null}
                   onRetry={() => void weather.refetch()}
+                  locationName={location.name}
                 />
               )}
               {activeTab === 'alertas' && (
