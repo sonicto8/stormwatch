@@ -49,6 +49,11 @@ export function BottomNav() {
                   <span className={`relative z-10 text-[9px] font-medium ${active ? 'text-cyan' : 'text-atmos'}`}>
                     {tab.label}
                   </span>
+                  {/* Ponto ativo: reforço visual discreto sob o rótulo */}
+                  <span
+                    aria-hidden="true"
+                    className={`relative z-10 size-1 rounded-full transition-all duration-200 ${active ? 'bg-cyan scale-100' : 'bg-transparent scale-0'}`}
+                  />
                 </button>
               </li>
             );
@@ -77,11 +82,12 @@ export function DesktopNav() {
                 onClick={() => setActiveTab(tab.key)}
                 aria-current={active ? 'page' : undefined}
                 className={`relative flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-all min-h-[44px] ${
-                  active ? 'bg-cyan/15 border border-cyan/30 text-cyan' : 'text-atmos hover:bg-blue/5 border'
- }`}
+                  active ? 'bg-cyan/15 border border-cyan/30 text-cyan font-semibold' : 'text-atmos hover:bg-blue/5 hover:text-foreground border'
+                }`}
               >
                 <Icon className="size-5" />
                 {tab.label}
+                {active && <span aria-hidden="true" className="ml-auto size-1.5 rounded-full bg-cyan" />}
               </button>
             </li>
           );
