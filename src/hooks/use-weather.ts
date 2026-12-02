@@ -36,6 +36,11 @@ export interface Envelope<T> {
 
 const OFFLINE_TTL = 24 * 60 * 60 * 1000;
 
+/** Ciclo de atualização normal (fontes saudáveis). */
+const NORMAL_INTERVAL_MS = 10 * 60 * 1000;
+/** Ciclo curto de recuperação enquanto existir aviso de cache ativo. */
+const RECOVERY_INTERVAL_MS = 2 * 60 * 1000;
+
 /** Envelope com snapshot IndexedDB + sinalização de dados em cache. */
 async function withOfflineFallback<T>(
   url: string,
@@ -85,7 +90,10 @@ export function useWeather(lat: number, lon: number) {
       return { bundle: res.data, notice: res.notice, offline: Boolean(res.offline) };
     },
     staleTime: 10 * 60 * 1000,
-    refetchInterval: 10 * 60 * 1000,
+    // Recuperação adaptativa: com aviso de cache ativo (fonte externa
+    // temporariamente indisponível) tenta atualizar em ciclos curtos de
+    // 2 min; recuperada a fonte, o aviso desaparece e o ciclo volta a 10 min.
+    refetchInterval: (query) => (query.state.data?.notice ? RECOVERY_INTERVAL_MS : NORMAL_INTERVAL_MS),
     retry: 1,
   });
 }
@@ -103,7 +111,7 @@ export function useAirQuality(lat: number, lon: number) {
       return { bundle: res.data, notice: res.notice, offline: Boolean(res.offline) };
     },
     staleTime: 10 * 60 * 1000,
-    refetchInterval: 10 * 60 * 1000,
+    refetchInterval: (query) => (query.state.data?.notice ? RECOVERY_INTERVAL_MS : NORMAL_INTERVAL_MS),
     retry: 1,
   });
 }
@@ -148,7 +156,7 @@ export function useGrid() {
       return { points: res.data, notice: res.notice };
     },
     staleTime: 10 * 60 * 1000,
-    refetchInterval: 10 * 60 * 1000,
+    refetchInterval: (query) => (query.state.data?.notice ? RECOVERY_INTERVAL_MS : NORMAL_INTERVAL_MS),
     retry: 1,
   });
 }
