@@ -12,6 +12,7 @@ import {
 import type {
   CurrentWeather,
   DailyPoint,
+  FavoriteWeatherPoint,
   ForecastBundle,
   GeocodingPlace,
   GridPoint,
@@ -217,6 +218,39 @@ export function adaptGrid(raw: unknown, points: QuickLocation[], fetchedAt: numb
       windSpeed: cur.wind_speed_10m,
       windDirection: cur.wind_direction_10m ?? null,
       windGusts: cur.wind_gusts_10m,
+      fetchedAt,
+    };
+  });
+}
+
+/**
+ * Adaptador do lote de favoritas: mesmo formato em lote da grelha, mas
+ * devolve pontos compactos (temperatura + código do tempo), associados por
+ * coordenadas arredondadas (a resposta mantém a ordem do pedido).
+ */
+export function adaptFavorites(
+  raw: unknown,
+  points: Array<{ latitude: number; longitude: number }>,
+  fetchedAt: number,
+): FavoriteWeatherPoint[] {
+  const data = openMeteoGridSchema.parse(raw);
+  if (data.length !== points.length) {
+    throw new AdapterError(
+      `Resposta do lote de favoritas incompleta: esperados ${points.length}, recebidos ${data.length}`,
+    );
+  }
+  return data.map((loc, i) => {
+    const point = points[i];
+    const cur = loc.current;
+    const isDay = cur.is_day === undefined ? true : cur.is_day === 1;
+    return {
+      latitude: point.latitude,
+      longitude: point.longitude,
+      temperature: cur.temperature_2m,
+      weatherCode: cur.weather_code,
+      weatherLabel: weatherLabel(cur.weather_code),
+      meteocon: weatherMeteocon(cur.weather_code, isDay),
+      isDay,
       fetchedAt,
     };
   });

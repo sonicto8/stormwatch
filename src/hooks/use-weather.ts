@@ -7,6 +7,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   airQualityApiEnvelopeSchema,
+  favoritesApiEnvelopeSchema,
   forecastApiEnvelopeSchema,
   geocodingPlaceSchema,
   gridApiEnvelopeSchema,
@@ -22,6 +23,7 @@ import { getDeviceId } from '@/lib/services/device';
 import type {
   ActivityReport,
   AirQualityBundle,
+  FavoriteWeatherPoint,
   ForecastBundle,
   GeocodingPlace,
   GridPoint,
@@ -158,6 +160,34 @@ export function useGrid() {
     staleTime: 10 * 60 * 1000,
     refetchInterval: (query) => (query.state.data?.notice ? RECOVERY_INTERVAL_MS : NORMAL_INTERVAL_MS),
     retry: 1,
+  });
+}
+
+const favoritesResponseSchema = z.object({
+  data: favoritesApiEnvelopeSchema.shape.data,
+  notice: z.string().nullable(),
+});
+
+/**
+ * Condições atuais compactas das localidades favoritas (barra de troca
+ * rápida). Sem favoritas, a query fica desativada — zero pedidos. Falha com
+ * degradação silenciosa: a barra mostra as favoritas sem temperaturas.
+ */
+export function useFavoritesWeather(favorites: Array<{ latitude: number; longitude: number }>) {
+  const points = favorites.map((f) => `${f.latitude.toFixed(2)},${f.longitude.toFixed(2)}`).join('|');
+  return useQuery<FavoriteWeatherPoint[], Error>({
+    queryKey: ['favorites', points],
+    queryFn: async ({ signal }) => {
+      const res = await fetchInternal(`/api/weather/favorites?points=${encodeURIComponent(points)}`, favoritesResponseSchema, {
+        signal,
+        timeoutMs: 10000,
+      });
+      return res.data;
+    },
+    enabled: favorites.length > 0 && points.length > 0,
+    staleTime: 10 * 60 * 1000,
+    refetchInterval: NORMAL_INTERVAL_MS,
+    retry: 0,
   });
 }
 
