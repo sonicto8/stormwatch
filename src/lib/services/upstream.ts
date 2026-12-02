@@ -97,9 +97,15 @@ export async function fetchExternal(url: string, timeoutMs: number = DEFAULT_TIM
     return await fetchOnce(url, timeoutMs);
   } catch (err) {
     // Uma única re-tentativa para falhas transitórias (rede, 5xx, resposta
-    // inválida). Erros de quota (429) e timeouts não se repetem: repetir 429
-    // desperdiça cota e repetir um timeout ultrapassaria a janela do cliente.
-    if (err instanceof UpstreamError && err.status !== 429 && err.reason !== 'timeout') {
+    // inválida). Erros de quota (429), timeouts e anfitriões inacessíveis
+    // (DNS/ligação recusada) não se repetem: repetir 429 desperdiça cota e
+    // repetir um anfitrião inacessível duplica a espera sem qualquer ganho.
+    if (
+      err instanceof UpstreamError &&
+      err.status !== 429 &&
+      err.reason !== 'timeout' &&
+      err.reason !== 'network'
+    ) {
       await new Promise((resolve) => setTimeout(resolve, 700));
       return fetchOnce(url, timeoutMs);
     }
@@ -152,7 +158,9 @@ async function fetchOnce(url: string, timeoutMs: number): Promise<unknown> {
     if (err instanceof Error && err.name === 'AbortError') {
       throw new UpstreamError('Timeout da fonte externa', 504, 'timeout');
     }
-    throw new UpstreamError(err instanceof Error ? err.message : 'Erro de rede', 502);
+    // Falha ao nível da ligação (DNS, ligação recusada, rede inacessível):
+    // marcada como 'network' — repetir no mesmo pedido não resolve.
+    throw new UpstreamError(err instanceof Error ? err.message : 'Erro de rede', 502, 'network');
   } finally {
     clearTimeout(timer);
   }

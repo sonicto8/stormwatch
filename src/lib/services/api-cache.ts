@@ -2,6 +2,7 @@
 import { ServerCache } from '@/lib/services/server-cache';
 import type {
   AirQualityBundle,
+  FavoriteWeatherPoint,
   ForecastBundle,
   GridPoint,
   IpmaWarning,
@@ -13,6 +14,7 @@ export const airQualityCache = new ServerCache<AirQualityBundle>();
 export const ipmaCache = new ServerCache<IpmaWarning[]>();
 export const radarCache = new ServerCache<RadarBundle>();
 export const gridCache = new ServerCache<GridPoint[]>();
+export const favoritesCache = new ServerCache<FavoriteWeatherPoint[]>();
 
 /** Distritos IPMA normalizados (id + nome). */
 export interface IpmaDistrictItem {

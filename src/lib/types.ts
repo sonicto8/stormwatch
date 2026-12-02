@@ -174,6 +174,18 @@ export interface GridPoint {
   fetchedAt: number;
 }
 
+/** Condições atuais compactas de uma localidade favorita (barra de troca rápida). */
+export interface FavoriteWeatherPoint {
+  latitude: number;
+  longitude: number;
+  temperature: number;
+  weatherCode: number;
+  weatherLabel: string;
+  meteocon: MeteoconKey;
+  isDay: boolean;
+  fetchedAt: number;
+}
+
 export type ReportType =
   | 'rain-heavy'
   | 'flood'
