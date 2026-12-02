@@ -8,7 +8,7 @@ import { Meteocon } from '@/components/meteocons/meteocon';
 import { formatShortDayLabel, formatTemp, uvLabel } from '@/lib/format';
 import { useProfileContext } from '@/hooks/profile-context';
 
-/** Cartões dos próximos 7 dias com detalhe expansível. */
+/** Cartões dos próximos 7 dias com barras de faixa térmica e detalhe expansível. */
 export function DailyForecast({ bundle }: { bundle: ForecastBundle }) {
   const { profile } = useProfileContext();
   const [open, setOpen] = useState<string | null>(null);
@@ -16,21 +16,29 @@ export function DailyForecast({ bundle }: { bundle: ForecastBundle }) {
 
   if (days.length === 0) return null;
 
+  // Faixa térmica da semana: base para posicionar as barras min→max de cada dia.
+  const weekMin = Math.min(...days.map((d) => d.tempMin));
+  const weekMax = Math.max(...days.map((d) => d.tempMax));
+  const weekRange = Math.max(weekMax - weekMin, 1);
+
   return (
     <section aria-label="Previsão para 7 dias" className="glass rounded-xl p-4 mb-4">
       <h2 className="font-display text-sm font-semibold tracking-wide px-1 mb-3">Próximos 7 dias</h2>
       <div className="flex flex-col gap-1.5">
-        {days.map((d) => {
+        {days.map((d, i) => {
           const expanded = open === d.date;
+          const left = ((d.tempMin - weekMin) / weekRange) * 100;
+          const width = Math.max(((d.tempMax - d.tempMin) / weekRange) * 100, 4);
+          const isToday = i === 0;
           return (
-            <div key={d.date} className="rounded-xl bg-blue/4 overflow-hidden">
+            <div key={d.date} className={`rounded-xl overflow-hidden ${isToday ? 'bg-cyan/8 ring-1 ring-cyan/20' : 'bg-blue/4'}`}>
               <button
                 onClick={() => setOpen(expanded ? null : d.date)}
                 aria-expanded={expanded}
                 className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition hover:bg-blue/6 min-h-[44px]"
               >
                 <span className="w-[92px] shrink-0 text-xs font-medium text-foreground/90">
-                  {formatShortDayLabel(d.date)}
+                  {isToday ? 'Hoje' : formatShortDayLabel(d.date)}
                 </span>
                 <Meteocon code={d.meteocon} size={34} animated={false} />
                 <span className="flex-1 min-w-0 hidden sm:block truncate text-xs text-atmos">{d.weatherLabel}</span>
@@ -38,7 +46,16 @@ export function DailyForecast({ bundle }: { bundle: ForecastBundle }) {
                   <Droplets className="size-3" />
                   {d.precipitationProbabilityMax !== null ? `${d.precipitationProbabilityMax}%` : '—'}
                 </span>
-                <span className="flex items-baseline gap-2 font-display tabular-nums">
+                {/* Barra de faixa térmica min→max da semana */}
+                <span className="flex-1 min-w-0 flex items-center" aria-hidden="true">
+                  <span className="relative h-1.5 w-full rounded-full bg-blue/12">
+                    <span
+                      className="absolute h-1.5 rounded-full bg-gradient-to-r from-cyan/60 to-amber/80"
+                      style={{ left: `${left}%`, width: `${width}%` }}
+                    />
+                  </span>
+                </span>
+                <span className="flex items-baseline gap-2 font-display tabular-nums shrink-0">
                   <span className="text-sm text-atmos">{formatTemp(d.tempMin, profile.temperatureUnit)}</span>
                   <span className="text-sm font-semibold">{formatTemp(d.tempMax, profile.temperatureUnit)}</span>
                 </span>
