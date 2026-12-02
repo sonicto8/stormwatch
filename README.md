@@ -4,7 +4,7 @@ Meteorologia em tempo real para Portugal — previsão, avisos oficiais do IPMA,
 
 **Sem subtítulos, sem marcas extra — o nome é apenas STORMWATCH.**
 
-**Documentação:** [DEPLOY.md](DEPLOY.md) — publicar sem custos (Vercel + Turso, Cloudflare Tunnel) · [GUIA.md](GUIA.md) — guia rápido para utilizadores (uso, instalação iPhone/Android, publicação).
+**Documentação:** [DEPLOY.md](DEPLOY.md) — publicar sem custos (Vercel + Turso, Cloudflare Tunnel) · [GUIA.md](GUIA.md) — guia rápido para utilizadores (uso, instalação iPhone/Android, publicação) · [CHANGELOG.md](CHANGELOG.md) — registo de alterações.
 
 ---
 
@@ -30,6 +30,16 @@ Regras de superfície:
 - **Contornos reservados à navegação** — cartões, botões e painéis de conteúdo não têm contorno (fundo + sombra); o contorno visível (`.nav-outline`) fica apenas no menu lateral/barra de abas e nos separadores ativos. Severidade mantém barra lateral esquerda (border-l) nos avisos IPMA.
 
 ---
+
+## Resiliência e dados em cache
+
+As fontes externas gratuitas (Open-Meteo, IPMA, RainViewer) podem esgotar a quota diária ou falhar brevemente. Nesses casos a aplicação **degrada com elegância** — nunca mostra um ecrã vazio:
+
+- **Cache em três camadas** — memória no servidor (10 min) + base de dados persistente no servidor (WeatherCache) + snapshot no dispositivo (IndexedDB, 24 h).
+- **Disjuntor de quota** — quando uma fonte devolve 429, as chamadas seguintes falham instantaneamente durante uma pausa curta, em vez de martelar a fonte e tornar cada pedido lento.
+- **Stale-while-revalidate** — ao responder com cache, o servidor refresca em segundo plano: o pedido seguinte já traz dados novos.
+- **Aviso discreto e temporário** — um banner âmbar informa «dados em cache há X min», fecha com o botão X, esconde-se sozinho ao fim de 20 s e desaparece quando os dados voltam a ser atualizados. Cache com menos de 2 h não mostra aviso.
+- **Recuperação adaptativa** — enquanto existir aviso, o cliente tenta atualizar em ciclos curtos de 2 min; recuperada a fonte, volta ao ciclo normal de 10 min.
 
 ## Requisitos
 
