@@ -9,6 +9,7 @@ import { formatTemp } from '@/lib/format';
 import { useProfileContext } from '@/hooks/profile-context';
 import { TileSkeleton, EmptyState, ErrorState } from '@/components/shared/states';
 import { SectionTitle } from '@/components/shared/ui';
+import { WeekendOutlook } from '@/components/planeador/weekend-outlook';
 
 const CRITERION_META: Record<PlannerCriterion['key'], { icon: typeof Car; accent: string }> = {
   'car-wash': { icon: Car, accent: 'text-cyan' },
@@ -140,6 +141,9 @@ export function PlaneadorTab({
           ))}
         </div>
       )}
+
+      {/* Panorama do fim de semana */}
+      <WeekendOutlook daily={bundle.daily} />
 
       {/* Visão geral dos 7 dias */}
       <section aria-label="Visão geral de 7 dias" className="glass rounded-xl p-4">
