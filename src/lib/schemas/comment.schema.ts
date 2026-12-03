@@ -28,8 +28,12 @@ export const commentResponseSchema = z.object({
   weatherLabel: z.string().nullable(),
   temperature: z.number().nullable(),
   createdAt: z.string(),
-  /** true quando o comentário foi publicado por este dispositivo. */
+  /** true quando o comentário foi publicado por este dispositivo / sessão. */
   mine: z.boolean().optional(),
+  /** Identificador do autor (Firebase, quando configurado). */
+  uid: z.string().nullable().optional(),
+  /** Foto da conta Google do autor, quando disponível. */
+  photoUrl: z.string().nullable().optional(),
 });
 
 export type CreateCommentInput = z.infer<typeof createCommentSchema>;
