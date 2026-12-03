@@ -8,8 +8,8 @@ export const dynamic = 'force-dynamic';
 const RATE_WINDOW_MS = 30 * 1000;
 /** E ainda, no máximo 20 comentários por dispositivo por hora. */
 const HOURLY_LIMIT = 20;
-/** Retenção: comentários mais antigos que 24 horas são removidos. */
-const RETENTION_MS = 24 * 60 * 60 * 1000;
+/** Retenção: comentários mais antigos que 2 dias (48 h) são removidos. */
+const RETENTION_MS = 2 * 24 * 60 * 60 * 1000;
 /** Porta interna do serviço socket.io que difunde os comentários em tempo real. */
 const SOCKET_SERVICE_URL = process.env.COMMENT_SERVICE_URL ?? 'http://127.0.0.1:3004';
 
@@ -37,6 +37,8 @@ function serialize(row: {
     weatherLabel: row.weatherLabel,
     temperature: row.temperature,
     createdAt: row.createdAt.toISOString(),
+    uid: null,
+    photoUrl: null,
   };
 }
 
@@ -61,7 +63,7 @@ export async function GET(req: Request): Promise<Response> {
     const limitParam = Number(params.get('limit') ?? '100');
     const limit = Number.isFinite(limitParam) ? Math.min(Math.max(Math.trunc(limitParam), 1), 200) : 100;
 
-    // Limpeza de comentários com mais de 24 h (mantém a base leve).
+    // Limpeza de comentários com mais de 2 dias (mantém a base leve).
     await db.comment.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - RETENTION_MS) } } });
 
     const rows = await db.comment.findMany({

@@ -1,17 +1,27 @@
 'use client';
 
 /**
- * Hooks da comunidade em tempo real: histórico via API interna + difusão
- * instantânea via socket.io (serviço dedicado na porta 3010). A porta 3003
- * pertence ao alerts-service (ver guia PWA).
+ * Hooks da comunidade em tempo real, com dois backends automáticos:
+ *
+ * 1. Firebase (Firestore + Auth Google) — ativado quando as variáveis
+ *    NEXT_PUBLIC_FIREBASE_* estão definidas. Tempo real via onSnapshot,
+ *    sessão por conta Google, validade de 2 dias por comentário.
+ * 2. API interna (Prisma + socket.io) — alternativa de desenvolvimento e
+ *    de recurso, usada quando o Firebase não está configurado.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { commentResponseSchema, type CommentResponse } from '@/lib/schemas/comment.schema';
 import { ApiClientError, fetchInternal, postInternal } from '@/lib/services/api-client';
 import { getDeviceId } from '@/lib/services/device';
+import {
+  isCommunityFirebaseEnabled,
+  postFirebaseComment,
+  subscribeFirebaseComments,
+  type CommunityUser,
+} from '@/lib/firebase/community';
 
 const commentsEnvelopeSchema = z.object({
   data: z.array(commentResponseSchema),
@@ -19,26 +29,95 @@ const commentsEnvelopeSchema = z.object({
   notice: z.string().nullable().optional(),
 });
 
-/** Lista de comentários (histórico das últimas 24 h), refrescada por polling. */
-export function useComments() {
-  return useQuery<CommentResponse[], Error>({
-    queryKey: ['comments'],
-    queryFn: async ({ signal }) => {
-      const res = await fetchInternal(`/api/comments?deviceId=${encodeURIComponent(getDeviceId())}`, commentsEnvelopeSchema, {
-        signal,
-        timeoutMs: 8000,
-      });
-      return res.data;
-    },
-    staleTime: 15 * 1000,
-    refetchInterval: 45 * 1000,
-    retry: 1,
-  });
+export interface CommunityCommentsState {
+  data: CommentResponse[] | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  error: Error | null;
+  /** Backend ativo no momento. */
+  source: 'firebase' | 'api';
 }
 
-/** Ligação socket.io ao serviço de comentários; injeta comentários novos ao vivo. */
+/* ------------------------------------------------------------------ */
+/* Backend 1 — API interna (desenvolvimento / recurso)                  */
+/* ------------------------------------------------------------------ */
+
+/** Lista via API interna com polling, usada apenas sem Firebase. */
+function useApiComments(enabled: boolean): CommunityCommentsState {
+  const query = useQuery<CommentResponse[], Error>({
+    queryKey: ['comments'],
+    queryFn: async ({ signal }) => {
+      const res = await fetchInternal(
+        `/api/comments?deviceId=${encodeURIComponent(getDeviceId())}`,
+        commentsEnvelopeSchema,
+        { signal, timeoutMs: 8000 },
+      );
+      return res.data;
+    },
+    enabled,
+    staleTime: 15 * 1000,
+    refetchInterval: enabled ? 45 * 1000 : false,
+    retry: 1,
+  });
+  return {
+    data: query.data,
+    isLoading: query.isLoading,
+    isError: query.isError,
+    error: query.error,
+    source: 'api',
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Backend 2 — Firebase (produção)                                      */
+/* ------------------------------------------------------------------ */
+
+function useFirebaseCommentsState(user: CommunityUser | null, enabled: boolean): CommunityCommentsState {
+  const [rows, setRows] = useState<CommentResponse[] | undefined>(undefined);
+  const [error, setError] = useState<Error | null>(null);
+  const [loading, setLoading] = useState(enabled);
+  const viewerUid = user?.uid ?? null;
+
+  useEffect(() => {
+    if (!enabled) return;
+    // A subscrição depende do uid do espectador: renasce ao entrar/sair
+    // para atualizar corretamente as etiquetas «tu».
+    const unsubscribe = subscribeFirebaseComments(
+      viewerUid,
+      (next) => {
+        setRows(next);
+        setLoading(false);
+        setError(null);
+      },
+      (err) => {
+        setLoading(false);
+        setError(err);
+      },
+    );
+    return unsubscribe;
+  }, [enabled, viewerUid]);
+
+  return useMemo(
+    () => ({ data: rows, isLoading: loading, isError: error !== null, error, source: 'firebase' as const }),
+    [rows, loading, error],
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* API pública dos hooks                                                */
+/* ------------------------------------------------------------------ */
+
+/** Histórico unificado de comentários (Firebase quando configurado). */
+export function useCommunityComments(user: CommunityUser | null): CommunityCommentsState {
+  const enabled = useMemo(() => isCommunityFirebaseEnabled(), []);
+  const api = useApiComments(!enabled);
+  const firebase = useFirebaseCommentsState(user, enabled);
+  return enabled ? firebase : api;
+}
+
+/** Ligação socket.io ao serviço de comentários — apenas no modo API local. */
 export function useCommentSocket(enabled: boolean): 'connecting' | 'live' | 'polling' {
-  const [status, setStatus] = useState<'connecting' | 'live' | 'polling'>('connecting');
+  const [status, setStatus] = useState<'connecting' | 'live' | 'polling'>(enabled ? 'connecting' : 'polling');
   const qc = useQueryClient();
   const socketRef = useRef<Socket | null>(null);
 
@@ -58,7 +137,6 @@ export function useCommentSocket(enabled: boolean): 'connecting' | 'live' | 'pol
 
     socket.on('connect', () => {
       setStatus('live');
-      // Pequena tolerância: o histórico em memória chega logo após a ligação.
     });
 
     socket.on('disconnect', () => {
@@ -88,7 +166,6 @@ export function useCommentSocket(enabled: boolean): 'connecting' | 'live' | 'pol
       qc.setQueryData<CommentResponse[]>(['comments'], (old) => {
         const known = new Set((old ?? []).map((c) => c.id));
         if (known.has(parsed.data.id)) return old;
-        // Não injetar o próprio comentário duas vezes (a mutação otimista já o mostrou).
         const mine = parsed.data.mine === true;
         const list = [{ ...parsed.data, mine }, ...(old ?? [])];
         return list;
@@ -116,11 +193,29 @@ export interface CreateCommentInput {
 
 const commentMutationResponseSchema = z.object({ data: commentResponseSchema });
 
-/** Publica um comentário (validado + limitado no servidor) e atualiza a lista. */
-export function useCreateComment() {
+/**
+ * Publica um comentário no backend ativo. No Firebase o documento é
+ * entregue pelo onSnapshot (por isso devolve null); na API local usa a
+ * mutação otimista tradicional.
+ */
+export function useCreateComment(user: CommunityUser | null) {
   const qc = useQueryClient();
-  return useMutation<CommentResponse, Error, CreateCommentInput>({
+  const firebaseEnabled = useMemo(() => isCommunityFirebaseEnabled(), []);
+
+  return useMutation<CommentResponse | null, Error, CreateCommentInput>({
     mutationFn: async (input) => {
+      if (firebaseEnabled) {
+        if (!user) throw new Error('Inicia sessão com a tua conta Google para comentar.');
+        await postFirebaseComment(user, {
+          message: input.message,
+          lat: input.lat,
+          lon: input.lon,
+          placeName: input.placeName,
+          weatherLabel: input.weatherLabel,
+          temperature: input.temperature,
+        });
+        return null;
+      }
       const res = await postInternal(
         '/api/comments',
         { ...input, deviceId: getDeviceId() },
@@ -130,6 +225,7 @@ export function useCreateComment() {
       return res.data;
     },
     onSuccess: (created) => {
+      if (!created) return;
       qc.setQueryData<CommentResponse[]>(['comments'], (old) => {
         const known = new Set((old ?? []).map((c) => c.id));
         if (known.has(created.id)) return old;
