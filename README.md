@@ -4,7 +4,7 @@ Meteorologia em tempo real para Portugal — previsão, avisos oficiais do IPMA,
 
 **Sem subtítulos, sem marcas extra — o nome é apenas STORMWATCH.**
 
-**Documentação:** [DEPLOY.md](DEPLOY.md) — publicar sem custos (Vercel + Turso, Cloudflare Tunnel) · [GUIA.md](GUIA.md) — guia rápido para utilizadores (uso, instalação iPhone/Android, publicação) · [CHANGELOG.md](CHANGELOG.md) — registo de alterações.
+**Documentação:** [DEPLOY.md](DEPLOY.md) — publicar sem custos (Vercel + Turso, Cloudflare Tunnel) · [GUIA.md](GUIA.md) — guia rápido para utilizadores (uso, instalação iPhone/Android, publicação) · [FIREBASE_SETUP.md](FIREBASE_SETUP.md) — ativar a comunidade com conta Google · [CHANGELOG.md](CHANGELOG.md) — registo de alterações.
 
 ---
 
@@ -48,7 +48,7 @@ As fontes externas gratuitas (Open-Meteo, IPMA, RainViewer) podem esgotar a quot
 - **Barra de favoritos** — selos com meteocon e temperatura atual de cada localidade favorita; um toque troca a localização (pedido em lote único, cache de 10 min).
 - **Alertas** — alertas inteligentes STORMWATCH + avisos oficiais do IPMA (cores oficiais) para todo o país, feed em tempo real (SSE) e atalho para notificações push.
 - **Radar** — radar de precipitação animado (RainViewer) com mapas de temperatura, vento e nuvens; reportes da comunidade no mapa.
-- **Comunidade** — reportes de condições com confirmações, comentários em tempo real (socket.io).
+- **Comunidade** — mural com conta Google (Gmail) e tempo real nativo: iniciando sessão com o Google, os comentários ficam assinados com nome e foto, guardados no Firestore e **apagados automaticamente após 2 dias (48 h)**; sem Firebase, funciona em modo local (alcunha por dispositivo + socket.io). Configuração em **[FIREBASE_SETUP.md](FIREBASE_SETUP.md)**.
 - **Planeador** — melhor dia para lavar o carro, estender roupa, atividades ao ar livre e piquenique + panorama dedicado do fim de semana com nota de qualidade 0–100.
 - **STORM AI** — assistente que responde sobre o tempo atual e os próximos dias com base nos dados reais.
 - **Definições** — perfil (sensibilidade ao frio/calor, atividades), favoritas, contactos de emergência (2) com partilha WhatsApp, notificações push, unidades e tema.
@@ -102,6 +102,7 @@ Sonda o IPMA a cada **5 minutos**, deteta avisos novos (diff), mantém um stream
 | --- | --- |
 | `DATABASE_URL` | Caminho da base de dados Prisma (predefinição: `file:../db/stormwatch.db`). |
 | `OPEN_METEO_API_KEY` | **Chave de API do Open-Meteo** (grátis em open-meteo.com → conta → API key). Recomendado em servidores com IP partilhado: sem chave, todos os utilizadores desse IP partilham a mesma quota diária e, quando ela se esgota, a app mostra os últimos dados em cache com um aviso até à reposição (meia-noite UTC). Com chave, a quota passa a ser própria e independente. A app funciona sem ela — a chave só evita o limite. |
+| `NEXT_PUBLIC_FIREBASE_*` | **Comunidade com conta Google** — 6 variáveis do SDK Web do Firebase (ver `.env.example` e **FIREBASE_SETUP.md**). Sem elas, a comunidade funciona em modo local (alcunha por dispositivo). |
 | Chaves VAPID (alerts-service) | Ver `mini-services/alerts-service/README.md`; sem elas, o push fica «Não configurado» nas Definições. |
 
 ### O estado «em cache» quando a fonte atinge o limite
@@ -149,6 +150,7 @@ bunx vercel --prod
 
 - Base de dados: usa um SQLite persistente num volume (Railway/Fly) ou troca o provider Prisma por Postgres/Turso.
 - O alerts-service não corre na Vercel — hospeda-o num serviço separado (Railway/Fly) e define o host público nos clientes (`alerts-service-client.ts`).
+- **Comunidade em produção:** cria um projeto gratuito no Firebase e define as 6 variáveis `NEXT_PUBLIC_FIREBASE_*` no Vercel — passo a passo em **[FIREBASE_SETUP.md](FIREBASE_SETUP.md)**.
 
 ### Railway
 
@@ -174,8 +176,9 @@ Corre o alerts-service como processo adicional (`[processes]` no `fly.toml`) ou 
 ```
 Next.js 16 (App Router, Turbopack) ── porta 3000
   ├─ Route handlers /api/* ─ cache 10 min + Zod (respostas upstream validadas)
-  ├─ Prisma (SQLite) ─ perfil, contactos de emergência, favoritas, comentários
-  └─ Cliente socket.io → gateway → porta 3010 (difusão ao vivo)
+  ├─ Prisma (SQLite) ─ perfil, contactos de emergência, favoritas, comentários (modo local)
+  ├─ Firebase (opcional) ─ Auth Google + Firestore: mural da comunidade em produção
+  └─ Cliente socket.io → gateway → porta 3010 (difusão ao vivo, modo local)
 
 mini-services/alerts-service ── porta 3003
   └─ Poll IPMA (5 min) · diff de avisos · SSE /api/stream · Web Push VAPID
@@ -199,6 +202,7 @@ src/app/api/*            route handlers (forecast, air-quality, geocoding, ipma,
                          radar, comments, reports, storm-ai, push…)
 src/components/*         UI por separador (Início, Alertas, Assistente, Radar,
                          Comunidade, Planeador, Definições)
+src/lib/firebase/*       cliente Firebase (Auth Google + Firestore da comunidade)
 src/lib/engines/*        regras determinísticas (alertas, índices, sugestões,
                          contagem de chuva, intenções do assistente, emergência)
 mini-services/*          alerts-service (3003) e comment-service (3010/3004)
