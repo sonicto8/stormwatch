@@ -38,8 +38,20 @@ As fontes externas gratuitas (Open-Meteo, IPMA, RainViewer) podem esgotar a quot
 - **Cache em três camadas** — memória no servidor (10 min) + base de dados persistente no servidor (WeatherCache) + snapshot no dispositivo (IndexedDB, 24 h).
 - **Disjuntor de quota** — quando uma fonte devolve 429, as chamadas seguintes falham instantaneamente durante uma pausa curta, em vez de martelar a fonte e tornar cada pedido lento.
 - **Stale-while-revalidate** — ao responder com cache, o servidor refresca em segundo plano: o pedido seguinte já traz dados novos.
+- **Falhas de rede sem re-tentativa** — anfitrião inacessível (DNS, ligação recusada) não é re-tentado dentro do mesmo pedido: a resposta vai logo para a cache, sem duplicar a espera.
 - **Aviso discreto e temporário** — um banner âmbar informa «dados em cache há X min», fecha com o botão X, esconde-se sozinho ao fim de 20 s e desaparece quando os dados voltam a ser atualizados. Cache com menos de 2 h não mostra aviso.
 - **Recuperação adaptativa** — enquanto existir aviso, o cliente tenta atualizar em ciclos curtos de 2 min; recuperada a fonte, volta ao ciclo normal de 10 min.
+
+## Funcionalidades principais
+
+- **Início** — hero com temperatura, tendência das últimas 3 horas, comparação «hoje vs ontem», resumo inteligente, contagem decrescente de chuva com barras hora a hora, bússola de vento, grelha de detalhes (máxima/mínima, humidade, UV, pressão, visibilidade, qualidade do ar), Sol & Lua com arco solar e fase da lua, linha horária 48 h, gráfico, 7 dias com faixas térmicas, histórico, recomendações e índices de atividades.
+- **Barra de favoritos** — selos com meteocon e temperatura atual de cada localidade favorita; um toque troca a localização (pedido em lote único, cache de 10 min).
+- **Alertas** — alertas inteligentes STORMWATCH + avisos oficiais do IPMA (cores oficiais) para todo o país, feed em tempo real (SSE) e atalho para notificações push.
+- **Radar** — radar de precipitação animado (RainViewer) com mapas de temperatura, vento e nuvens; reportes da comunidade no mapa.
+- **Comunidade** — reportes de condições com confirmações, comentários em tempo real (socket.io).
+- **Planeador** — melhor dia para lavar o carro, estender roupa, atividades ao ar livre e piquenique + panorama dedicado do fim de semana com nota de qualidade 0–100.
+- **STORM AI** — assistente que responde sobre o tempo atual e os próximos dias com base nos dados reais.
+- **Definições** — perfil (sensibilidade ao frio/calor, atividades), favoritas, contactos de emergência (2) com partilha WhatsApp, notificações push, unidades e tema.
 
 ## Requisitos
 
