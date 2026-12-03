@@ -261,7 +261,7 @@ export function ComunidadeTab({ bundle, alerts, nowMs }: ComunidadeTabProps) {
                   ),
                 )
               }
-              disabled={auth.loading || !bundle}
+              disabled={auth.loading}
               className="flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-black/10 bg-white px-4 text-sm font-medium text-[#1f1f1f] shadow-sm transition hover:bg-white/90 disabled:opacity-40 dark:border-white/15 dark:bg-white dark:text-[#1f1f1f]"
               aria-label="Iniciar sessão com a conta Google"
             >
@@ -323,7 +323,7 @@ export function ComunidadeTab({ bundle, alerts, nowMs }: ComunidadeTabProps) {
           </span>
           <button
             onClick={submit}
-            disabled={message.trim().length === 0 || createComment.isPending || !bundle || !canPublish}
+            disabled={message.trim().length === 0 || createComment.isPending || !canPublish}
             className="flex min-h-[44px] items-center gap-2 rounded-xl bg-cyan/15 px-5 text-sm font-medium text-cyan transition hover:bg-cyan/25 disabled:opacity-40 disabled:hover:bg-cyan/15"
             aria-label="Publicar comentário"
           >
