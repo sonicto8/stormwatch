@@ -4,9 +4,15 @@ import {
   forecastCache,
   loadPersistedCache,
   loadPersistedFetchedAt,
+  loadNearestPersistedForecast,
   persistCache,
 } from '@/lib/services/api-cache';
-import { fetchExternal, maybeStaleNotice, FALLBACK_TIMEOUT } from '@/lib/services/upstream';
+import {
+  fetchExternal,
+  maybeStaleNotice,
+  formatCacheAge,
+  FALLBACK_TIMEOUT,
+} from '@/lib/services/upstream';
 import type { ForecastBundle } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -51,14 +57,26 @@ function buildWttrUrl(lat: number, lon: number): string {
 const FALLBACK_NOTICE =
   'Previsão da fonte alternativa (wttr.in) — a fonte principal está temporariamente indisponível. Horizonte de 3 dias, sem radar de precipitação a 15 minutos; a recuperação é automática.';
 
-/**
- * Chave de cache arredondada a 2 decimais (cerca de 1 km): localizações
+/** Chave de cache arredondada a 2 decimais (cerca de 1 km): localizações
  * vizinhas (GPS do telemóvel varia a cada leitura) partilham a mesma entrada.
  * Isto reduz drasticamente as chamadas à fonte externa e aumenta a taxa de
  * acerto da cache persistida — sem alterar a precisão meteorológica.
  */
 function cacheKey(lat: number, lon: number): string {
   return `${lat.toFixed(2)},${lon.toFixed(2)}`;
+}
+
+/**
+ * Raio máximo para o recurso final à cache da localização mais próxima: com
+ * as duas fontes externas em falha e sem cache própria, tempo a ~40 km é
+ * praticamente o mesmo (escala sinótica) — melhor do que um ecrã vazio.
+ */
+const NEAREST_RADIUS_KM = 40;
+
+function nearestCacheNotice(distanceKm: number, fetchedAt: number | null): string {
+  const dist = Number.isInteger(distanceKm) ? `${distanceKm}` : distanceKm.toFixed(0);
+  const age = typeof fetchedAt === 'number' ? `, dados de há ${formatCacheAge(fetchedAt)}` : '';
+  return `Previsão da área mais próxima em cache (a ${dist} km${age}) — as fontes externas falharam para esta localização; a atualização retoma automaticamente quando recupera.`;
 }
 
 /**
@@ -129,6 +147,20 @@ export async function GET(req: Request): Promise<Response> {
       const legacyKey = `${lat.toFixed(3)},${lon.toFixed(3)}`;
       stale = await loadPersistedCache<ForecastBundle>(`forecast:${legacyKey}`);
       fetchedAt = await loadPersistedFetchedAt(`forecast:${legacyKey}`);
+    }
+    if (!stale) {
+      // Última linha de defesa: cache de previsão da localização mais próxima
+      // (sistemas meteorológicos têm escala sinótica — tempo a ~40 km é
+      // praticamente o mesmo). Garante que a app nunca fica sem previsão
+      // enquanto exista qualquer cache recente no servidor.
+      const nearest = await loadNearestPersistedForecast<ForecastBundle>(lat, lon, NEAREST_RADIUS_KM);
+      if (nearest) {
+        void refreshFromUpstream(lat, lon, key);
+        return Response.json({
+          data: { ...nearest.data, source: 'cache-server' as const },
+          notice: nearestCacheNotice(nearest.distanceKm, nearest.fetchedAt),
+        });
+      }
     }
     if (stale) {
       // Degradação elegante: responde já com a cache e refresca em segundo

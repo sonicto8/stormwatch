@@ -63,3 +63,61 @@ export async function loadPersistedFetchedAt(key: string): Promise<number | null
     return null;
   }
 }
+
+/** Distância (km) entre dois pontos geográficos — fórmula de haversine. */
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+export interface NearestPersistedForecast<T> {
+  data: T;
+  fetchedAt: number;
+  /** Distância entre a localização pedida e a localização em cache (km). */
+  distanceKm: number;
+}
+
+/**
+ * Última linha de defesa da previsão: quando ambas as fontes externas falham
+ * e não existe cache para a localização exata, procura a cache de previsão
+ * mais próxima dentro do raio máximo (sistemas meteorológicos têm escala
+ * sinótica — tempo a ~40 km é praticamente o mesmo). Devolve null quando não
+ * há nenhuma cache de previsão utilizável no raio.
+ */
+export async function loadNearestPersistedForecast<T>(
+  lat: number,
+  lon: number,
+  maxRadiusKm: number,
+): Promise<NearestPersistedForecast<T> | null> {
+  try {
+    const { db } = await import('@/lib/db');
+    const rows = await db.weatherCache.findMany({
+      where: { key: { startsWith: `${CACHE_KEY_PREFIX}forecast:` } },
+    });
+    const exact = `${CACHE_KEY_PREFIX}forecast:${lat.toFixed(2)},${lon.toFixed(2)}`;
+    let best: NearestPersistedForecast<T> | null = null;
+    for (const row of rows) {
+      if (row.key === exact) continue; // A cache exata já foi tentada pelo chamador.
+      const suffix = row.key.slice(CACHE_KEY_PREFIX.length + 'forecast:'.length);
+      const [keyLat, keyLon] = suffix.split(',').map(Number);
+      if (!Number.isFinite(keyLat) || !Number.isFinite(keyLon)) continue;
+      const distanceKm = haversineKm(lat, lon, keyLat, keyLon);
+      if (distanceKm > maxRadiusKm) continue;
+      if (best && distanceKm >= best.distanceKm) continue;
+      try {
+        best = { data: JSON.parse(row.payload) as T, fetchedAt: row.fetchedAt.getTime(), distanceKm };
+      } catch {
+        // Payload corrompido: ignorar esta entrada.
+      }
+    }
+    return best;
+  } catch {
+    return null;
+  }
+}
