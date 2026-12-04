@@ -3,6 +3,48 @@
 Todas as alterações notáveis do STORMWATCH são documentadas neste ficheiro.
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/).
 
+## [1.4.2] — 2026-12-04
+
+### Correção da falha de previsão em produção
+
+- **Ambiente reconstruído**: as dependências tinham um especificador impossível (`@radix-ui/react-separator ^1.2.9` — a versão não existe no registo), o que impedia instalações frescas (`bun install` falhava e o servidor nem arrancava). Corrigido para `^1.1.7`, `bun.lock` regenerado com as entradas do Firebase que faltavam.
+- **Base de dados recriada**: o ficheiro SQLite (`db/custom.db`) não existia — a lista de comentários devolvia erro 500 do Prisma. Recriada com `prisma db push` e validada (listar + publicar comentário).
+
+### Resiliência
+
+- **Pedidos em voo deduplicados (single-flight)**: pedidos simultâneos ao mesmo URL externo partilham agora uma única chamada real — a abertura da app dispara previsão, qualidade do ar e grelha em paralelo, e rajadas de clientes deixam de multiplicar o consumo da quota gratuita.
+- **Re-tentativa rápida para falhas de rede transitórias**: falhas ao nível da ligação com menos de 400 ms (ligação recusada num instante, DNS em solavanco) são re-tentadas uma vez antes de abrir o disjuntor de 3 minutos. Num ambiente com saída de rede instável, cerca de 1 em cada 3 chamadas falhava de forma efémera e deixava o radar e a qualidade do ar indisponíveis sem motivo — agora recuperam sozinhas. Quota (429) e timeouts continuam sem re-tentativa.
+- **TTL por fonte**: a qualidade do ar é atualizada pela fonte a cada hora — a sua cache passou de 10 para 60 minutos (dados igualmente corretos, ~6× menos chamadas a `air-quality-api.open-meteo.com`, cuja quota diária esgota facilmente em ambientes partilhados). Previsão, grelha e IPMA mantêm os 10 minutos.
+- **Diagnóstico observável**: falhas a montante da qualidade do ar ficam registadas no servidor (`[air-quality] falha a montante: …`) em vez de se transformarem num 502 opaco.
+
+### Interface
+
+- Rodapé atualizado para «Cache inteligente (10–60 min)», refletindo os TTLs por fonte.
+
+## [1.4.1] — 2026-12-04
+
+### Resiliência
+
+- **Fonte alternativa para a previsão (wttr.in)**: quando o Open-Meteo está indisponível — limite diário atingido (`429 Daily API request limit exceeded`), sobrecarga ou falha — a previsão passa automaticamente ao wttr.in com dados reais (condições atuais, 3 dias com períodos de 3 h, nascer/pôr do sol real). O mesmo para os mapas da grelha e as favoritas (um pedido por ponto, subconjunto dos pontos aceitável). A interface mantém-se intacta: cartões que dependem de dados de 15 minutos ou do histórico mostram o seu estado de «dados insuficientes» e o banner informativo explica o horizonte de 3 dias. Quando a fonte principal recupera, a app volta ao horizonte de 7 dias sozinha.
+- **Disjuntor de inacessibilidade**: timeouts e anfitriões inacessíveis (DNS, ligação recusada) abrem agora uma pausa curta de 3 minutos, além da pausa de quota (15 min). Antes, um anfitrião bloqueado (ex.: api.ipma.pt sem rota) custava 10 s de espera em cada pedido; agora a 1.ª falha abre a pausa e os pedidos seguintes respondem em milissegundos com a cache persistida.
+- **Aviso persistente da fonte alternativa**: enquanto a resposta servida vier do wttr.in, o banner informativo acompanha todas as respostas dentro do TTL da cache (a cache guarda só o bundle; o aviso vive junto à entrada).
+
+### Interface
+
+- **Horizonte dinâmico**: os títulos «Próximos 7 dias» (Início) e «Próximos 7 dias» dos cartões do Planeador passam a refletir o número real de dias disponíveis (ex.: «Próximos 3 dias» com a fonte alternativa), em vez de prometer um horizonte que os dados não têm.
+- **Atribuição atualizada**: rodapé e barra lateral indicam a fonte alternativa wttr.in.
+
+### Testes
+
+- Novo conjunto de testes do adaptador wttr.in (13 testes): conversão de códigos WWO→WMO, relógio de 12 h, HHMM, dia/noite contra o nascer/pôr real, agregações diárias e contrato do bundle. Suite completa: 123 testes a passar.
+
+## [1.4.0] — 2026-12-03
+
+### Novas funcionalidades
+
+- **Comunidade com conta Google (Firebase)**: início de sessão com Google no separador Comunidade (SDK Web do Firebase, `firebase ^13.4.0`), comentários em tempo real via Firestore com identidade do autor (nome, foto) e validade de 2 dias (48 horas) tanto no Firestore como na API local. Sem as variáveis `NEXT_PUBLIC_FIREBASE_*`, a comunidade funciona em modo local (alcunha por dispositivo, retenção de 2 dias na API), sem regressões — ver **FIREBASE_SETUP.md**.
+- **Publicação resiliente**: o contexto meteorológico anexado ao comentário tornou-se opcional — o mural continua a funcionar mesmo com as fontes externas em quota (a publicação não depende da previsão ativa).
+
 ## [1.3.0] — 2026-12-02
 
 ### Novas funcionalidades
