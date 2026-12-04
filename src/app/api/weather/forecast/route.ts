@@ -1,16 +1,19 @@
 import { adaptForecast } from '@/lib/adapters/open-meteo';
+import { adaptWttrForecast } from '@/lib/adapters/wttr';
 import {
   forecastCache,
   loadPersistedCache,
   loadPersistedFetchedAt,
   persistCache,
 } from '@/lib/services/api-cache';
-import { fetchExternal, maybeStaleNotice } from '@/lib/services/upstream';
+import { fetchExternal, maybeStaleNotice, FALLBACK_TIMEOUT } from '@/lib/services/upstream';
 import type { ForecastBundle } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
 const API_URL = 'https://api.open-meteo.com/v1/forecast';
+/** Fonte alternativa: wttr.in (j1), sem chave, com dados reais a cada 3 h. */
+const WTTR_URL = 'https://wttr.in';
 
 function buildUrl(lat: number, lon: number): string {
   const url = new URL(API_URL);
@@ -36,6 +39,18 @@ function buildUrl(lat: number, lon: number): string {
   return url.toString();
 }
 
+/** URL da fonte alternativa para coordenadas (com 3 decimais, ~100 m). */
+function buildWttrUrl(lat: number, lon: number): string {
+  return `${WTTR_URL}/${lat.toFixed(3)},${lon.toFixed(3)}?format=j1`;
+}
+
+/**
+ * Aviso quando a resposta vem da fonte alternativa. Tom de estado: explica
+ * porquê e o que muda (3 dias, sem passo de 15 minutos).
+ */
+const FALLBACK_NOTICE =
+  'Previsão da fonte alternativa (wttr.in) — a fonte principal está temporariamente indisponível. Horizonte de 3 dias, sem radar de precipitação a 15 minutos; a recuperação é automática.';
+
 /**
  * Chave de cache arredondada a 2 decimais (cerca de 1 km): localizações
  * vizinhas (GPS do telemóvel varia a cada leitura) partilham a mesma entrada.
@@ -46,17 +61,41 @@ function cacheKey(lat: number, lon: number): string {
   return `${lat.toFixed(2)},${lon.toFixed(2)}`;
 }
 
+/**
+ * Aviso ativo por chave de cache: enquanto a entrada servida for da fonte
+ * alternativa, o aviso acompanha as respostas (a cache guarda só o bundle).
+ * Entrada null = fonte principal a funcionar.
+ */
+const servedNotices = new Map<string, string | null>();
+
+/**
+ * Fonte em cascata: Open-Meteo primeiro (completo: 7 dias, histórico e passo
+ * de 15 minutos); em falha — limite diário, sobrecarga ou indisponibilidade —
+ * wttr.in (3 dias, sem minutely). Devolve o conjunto e se veio da alternativa.
+ */
+async function fetchFreshBundle(
+  lat: number,
+  lon: number,
+): Promise<{ bundle: ForecastBundle; fallback: boolean }> {
+  try {
+    const raw = await fetchExternal(buildUrl(lat, lon));
+    return { bundle: adaptForecast(raw, Date.now(), 'network'), fallback: false };
+  } catch {
+    const raw = await fetchExternal(buildWttrUrl(lat, lon), FALLBACK_TIMEOUT);
+    return { bundle: adaptWttrForecast(raw, lat, lon, Date.now()), fallback: true };
+  }
+}
+
 /** Revalidação em segundo plano (stale-while-revalidate): ao responder com cache, refresca logo que a fonte responda. */
 function refreshFromUpstream(lat: number, lon: number, key: string): Promise<void> {
-  return fetchExternal(buildUrl(lat, lon))
-    .then(async (raw) => {
+  return fetchFreshBundle(lat, lon)
+    .then(async ({ bundle }) => {
       const now = Date.now();
-      const bundle = adaptForecast(raw, now, 'network');
       forecastCache.set(key, bundle, now);
       await persistCache(`forecast:${key}`, bundle, now);
     })
     .catch(() => {
-      // Silencioso: o próximo pedido (ou o ciclo de 10 min do cliente) tenta de novo.
+      // Silencioso: o próximo pedido (ou o ciclo de recuperação do cliente) tenta de novo.
     });
 }
 
@@ -72,16 +111,15 @@ export async function GET(req: Request): Promise<Response> {
   const key = cacheKey(lat, lon);
   const fresh = forecastCache.fresh(key);
   if (fresh) {
-    return Response.json({ data: fresh.data, notice: null });
+    return Response.json({ data: fresh.data, notice: servedNotices.get(key) ?? null });
   }
 
   try {
-    const raw = await fetchExternal(buildUrl(lat, lon));
-    const now = Date.now();
-    const bundle = adaptForecast(raw, now, 'network');
-    forecastCache.set(key, bundle, now);
-    await persistCache(`forecast:${key}`, bundle, now);
-    return Response.json({ data: bundle, notice: null });
+    const { bundle, fallback } = await fetchFreshBundle(lat, lon);
+    forecastCache.set(key, bundle, Date.now());
+    await persistCache(`forecast:${key}`, bundle, Date.now());
+    servedNotices.set(key, fallback ? FALLBACK_NOTICE : null);
+    return Response.json({ data: bundle, notice: fallback ? FALLBACK_NOTICE : null });
   } catch (err) {
     const entry = forecastCache.staleEntryFor(key);
     let stale = entry?.data ?? (await loadPersistedCache<ForecastBundle>(`forecast:${key}`));
@@ -102,10 +140,11 @@ export async function GET(req: Request): Promise<Response> {
         notice: maybeStaleNotice(err, 'Previsão', fetchedAt),
       });
     }
+    servedNotices.delete(key);
     return Response.json(
       {
         error:
-          'Sem previsão disponível para esta localização neste momento — a fonte externa falhou e ainda não existe cache. Tente novamente dentro de alguns minutos.',
+          'Sem previsão disponível para esta localização neste momento — as fontes externas falharam e ainda não existe cache. Tente novamente dentro de alguns minutos.',
       },
       { status: 502 },
     );

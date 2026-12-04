@@ -1,11 +1,12 @@
 import { adaptFavorites } from '@/lib/adapters/open-meteo';
+import { adaptWttrCurrent } from '@/lib/adapters/wttr';
 import {
   favoritesCache,
   loadPersistedCache,
   loadPersistedFetchedAt,
   persistCache,
 } from '@/lib/services/api-cache';
-import { fetchExternal, maybeStaleNotice } from '@/lib/services/upstream';
+import { fetchExternal, maybeStaleNotice, FALLBACK_TIMEOUT } from '@/lib/services/upstream';
 import type { FavoriteWeatherPoint } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -40,6 +41,12 @@ function cacheKey(points: Array<{ latitude: number; longitude: number }>): strin
   return points.map((p) => `${p.latitude.toFixed(2)},${p.longitude.toFixed(2)}`).join('|');
 }
 
+/**
+ * Aviso ativo por chave de cache (a cache guarda só os pontos): enquanto a
+ * entrada servida for da fonte alternativa, o aviso acompanha as respostas.
+ */
+const servedNotices = new Map<string, string | null>();
+
 function buildUrl(points: Array<{ latitude: number; longitude: number }>): string {
   const url = new URL(API_URL);
   url.searchParams.set('latitude', points.map((p) => p.latitude).join(','));
@@ -48,6 +55,46 @@ function buildUrl(points: Array<{ latitude: number; longitude: number }>): strin
   url.searchParams.set('current', 'temperature_2m,is_day,weather_code');
   url.searchParams.set('timezone', 'auto');
   return url.toString();
+}
+
+/** URL da fonte alternativa para uma favorita. */
+function buildWttrUrl(lat: number, lon: number): string {
+  return `https://wttr.in/${lat.toFixed(3)},${lon.toFixed(3)}?format=j1`;
+}
+
+/**
+ * Fonte alternativa das favoritas: um pedido wttr.in por ponto, em paralelo.
+ * Devolve os pontos que responderam; lança quando nenhum responde.
+ */
+async function fetchWttrFavorites(
+  points: Array<{ latitude: number; longitude: number }>,
+  fetchedAt: number,
+): Promise<FavoriteWeatherPoint[]> {
+  const results = await Promise.all(
+    points.map(async (point): Promise<FavoriteWeatherPoint | null> => {
+      try {
+        const raw = await fetchExternal(buildWttrUrl(point.latitude, point.longitude), FALLBACK_TIMEOUT);
+        const cur = adaptWttrCurrent(raw);
+        return {
+          latitude: point.latitude,
+          longitude: point.longitude,
+          temperature: cur.temperature,
+          weatherCode: cur.weatherCode,
+          weatherLabel: cur.weatherLabel,
+          meteocon: cur.meteocon,
+          isDay: cur.isDay,
+          fetchedAt,
+        };
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const data = results.filter((p): p is FavoriteWeatherPoint => p !== null);
+  if (data.length === 0) {
+    throw new Error('Fonte alternativa das favoritas indisponível');
+  }
+  return data;
 }
 
 /**
@@ -64,7 +111,7 @@ export async function GET(request: Request): Promise<Response> {
   const key = `favorites:${cacheKey(points)}`;
   const fresh = favoritesCache.fresh(key);
   if (fresh) {
-    return Response.json({ data: fresh.data, notice: null });
+    return Response.json({ data: fresh.data, notice: servedNotices.get(key) ?? null });
   }
 
   try {
@@ -74,8 +121,21 @@ export async function GET(request: Request): Promise<Response> {
     favoritesCache.set(key, data, now);
     // Pedidos repetidos com as mesmas favoritas partilham a cache persistida.
     await persistCache(key, data, now);
+    servedNotices.set(key, null);
     return Response.json({ data, notice: null });
   } catch (err) {
+    // Fonte alternativa: wttr.in por ponto (dados reais, subconjunto possível).
+    try {
+      const now = Date.now();
+      const data = await fetchWttrFavorites(points, now);
+      favoritesCache.set(key, data, now);
+      await persistCache(key, data, now);
+      const notice = 'Favoritas da fonte alternativa (wttr.in) — a fonte principal está temporariamente indisponível.';
+      servedNotices.set(key, notice);
+      return Response.json({ data, notice });
+    } catch {
+      // Continua para a degradação por cache.
+    }
     const entry = favoritesCache.staleEntryFor(key);
     const stale = entry?.data ?? (await loadPersistedCache<FavoriteWeatherPoint[]>(key));
     if (stale) {
