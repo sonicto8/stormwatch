@@ -95,7 +95,7 @@ export function DesktopNav() {
       </ul>
       <div className="mt-auto px-3 pb-1">
         <p className="text-[10px] text-atmos leading-relaxed">
-          Dados: Open-Meteo, IPMA, RainViewer
+          Dados: Open-Meteo, IPMA, RainViewer · recurso wttr.in
         </p>
       </div>
     </aside>

@@ -18,7 +18,7 @@ const CRITERION_META: Record<PlannerCriterion['key'], { icon: typeof Car; accent
   picnic: { icon: TreePine, accent: 'text-signal' },
 };
 
-function CriterionCard({ criterion }: { criterion: PlannerCriterion }) {
+function CriterionCard({ criterion, horizonDays }: { criterion: PlannerCriterion; horizonDays: number }) {
   const meta = CRITERION_META[criterion.key];
   const Icon = meta.icon;
   const hasWinner = criterion.winnerDate !== null;
@@ -31,7 +31,7 @@ function CriterionCard({ criterion }: { criterion: PlannerCriterion }) {
         </div>
         <div className="min-w-0">
           <h3 className="font-display text-sm font-semibold">{criterion.label}</h3>
-          <p className="text-[10px] uppercase tracking-[0.16em] text-atmos">Próximos 7 dias</p>
+          <p className="text-[10px] uppercase tracking-[0.16em] text-atmos">Próximos {horizonDays} dias</p>
         </div>
       </div>
 
@@ -127,7 +127,7 @@ export function PlaneadorTab({
       <div className="glass rounded-xl p-4">
         <SectionTitle kicker="Planeador semanal" title="Quando fazer o quê" />
         <p className="text-xs leading-relaxed text-foreground/75 -mt-1">
-          Avaliação automática das regras de cada atividade sobre a previsão diária real dos próximos 7 dias
+          Avaliação automática das regras de cada atividade sobre a previsão diária real dos próximos {bundle.daily.length} dias
           na tua localização. Os resultados atualizam com cada atualização dos dados.
         </p>
       </div>
@@ -137,7 +137,7 @@ export function PlaneadorTab({
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
           {criteria.map((c) => (
-            <CriterionCard key={c.key} criterion={c} />
+            <CriterionCard key={c.key} criterion={c} horizonDays={bundle.daily.length} />
           ))}
         </div>
       )}

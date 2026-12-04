@@ -22,8 +22,8 @@ export function DailyForecast({ bundle }: { bundle: ForecastBundle }) {
   const weekRange = Math.max(weekMax - weekMin, 1);
 
   return (
-    <section aria-label="Previsão para 7 dias" className="glass rounded-xl p-4 mb-4">
-      <h2 className="font-display text-sm font-semibold tracking-wide px-1 mb-3">Próximos 7 dias</h2>
+    <section aria-label={`Previsão para ${days.length} dias`} className="glass rounded-xl p-4 mb-4">
+      <h2 className="font-display text-sm font-semibold tracking-wide px-1 mb-3">Próximos {days.length} dias</h2>
       <div className="flex flex-col gap-1.5">
         {days.map((d, i) => {
           const expanded = open === d.date;
