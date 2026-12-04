@@ -1,20 +1,31 @@
 /**
- * Cache do lado do servidor: TTL de 10 minutos + "última resposta boa"
- * para degradação elegante quando uma fonte externa falha.
+ * Cache do lado do servidor: TTL configurável por fonte + "última resposta
+ * boa" para degradação elegante quando uma fonte externa falha.
  */
 interface CacheEntry<T> {
   data: T;
   /** Epoch ms em que o dado foi obtido a montante. */
   fetchedAt: number;
-  /** Epoch ms até quando é considerado fresco (10 min). */
+  /** Epoch ms até quando é considerado fresco. */
   freshUntil: number;
 }
 
+/** TTL predefinido (previsão, grelha, avisos IPMA): ciclo de 10 minutos. */
 const TTL_MS = 10 * 60 * 1000;
 
 export class ServerCache<T> {
+  private readonly ttlMs: number;
   private cache = new Map<string, CacheEntry<T>>();
   private lastGood = new Map<string, CacheEntry<T>>();
+
+  /**
+   * @param ttlMs Validade da cache em memória. Fontes que mudam a cada hora
+   * (ex.: qualidade do ar) aceitam TTLs longos — menos chamadas externas,
+   * menos consumo de quota gratuita, dados igualmente corretos.
+   */
+  constructor(ttlMs: number = TTL_MS) {
+    this.ttlMs = ttlMs;
+  }
 
   fresh(key: string): CacheEntry<T> | null {
     const e = this.cache.get(key);
@@ -38,7 +49,7 @@ export class ServerCache<T> {
   }
 
   set(key: string, data: T, fetchedAt: number): void {
-    const entry: CacheEntry<T> = { data, fetchedAt, freshUntil: fetchedAt + TTL_MS };
+    const entry: CacheEntry<T> = { data, fetchedAt, freshUntil: fetchedAt + this.ttlMs };
     this.cache.set(key, entry);
     this.lastGood.set(key, entry);
   }

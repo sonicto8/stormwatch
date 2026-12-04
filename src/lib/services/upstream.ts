@@ -2,11 +2,13 @@
  * Fetch server-side para APIs externas com timeout, erro tipado,
  * disjuntor de quota (429) e suporte opcional de chave Open-Meteo.
  *
- * Disjuntor (circuit breaker) por anfitrião: quando uma fonte devolve
- * «Daily/Hourly API request limit exceeded», as chamadas seguintes falham
- * instantaneamente durante uma janela de pausa — em vez de martelar a fonte
- * e tornar cada pedido lento. Durante a pausa, as rotas servem a cache
- * persistida de imediato (com aviso claro na interface).
+ * Disjuntor (circuit breaker) por anfitrião, com dois modos:
+ * - Quota («Daily/Hourly API request limit exceeded»): pausa longa (15 min);
+ * - Inacessibilidade (timeout, DNS, ligação recusada): pausa curta (3 min).
+ * Durante a pausa, as chamadas falham instantaneamente — em vez de martelar
+ * a fonte e tornar cada pedido lento (um anfitrião inacessível custava 10 s
+ * por pedido). As rotas servem então a cache persistida de imediato, com
+ * aviso claro na interface.
  */
 export class UpstreamError extends Error {
   constructor(
@@ -20,6 +22,8 @@ export class UpstreamError extends Error {
 }
 
 const DEFAULT_TIMEOUT = 12000;
+/** Timeout curto para a fonte alternativa (não vale a pena esperar 12 s nela). */
+export const FALLBACK_TIMEOUT = 9000;
 
 /* ─────────────── Chave opcional Open-Meteo (quota própria) ─────────────── */
 
@@ -50,7 +54,10 @@ function withOpenMeteoKey(url: string): string {
 interface BreakerState {
   /** Momento (epoch ms) até ao qual as chamadas falham instantaneamente. */
   openUntil: number;
-  reason: string;
+  /** Mensagem apresentada enquanto a pausa estiver ativa. */
+  message: string;
+  /** Natureza da pausa: quota esgotada ou fonte inacessível. */
+  kind: 'quota' | 'unavailable';
 }
 
 const breakers = new Map<string, BreakerState>();
@@ -59,9 +66,13 @@ const breakers = new Map<string, BreakerState>();
 const DAILY_COOLDOWN_MS = 15 * 60_000;
 /** Pausa mais curta para limites horários ou sobrecarga temporária. */
 const HOURLY_COOLDOWN_MS = 5 * 60_000;
+/** Pausa curta para anfitriões inacessíveis (timeout, DNS, ligação recusada). */
+const SHORT_COOLDOWN_MS = 3 * 60_000;
 
 const COOLDOWN_MESSAGE =
   'Fonte externa em pausa temporária: limite de utilização atingido. A mostrar os últimos dados válidos em cache.';
+const UNAVAILABLE_MESSAGE =
+  'Fonte externa temporariamente inacessível. A mostrar os últimos dados válidos em cache.';
 
 function hostOf(url: string): string {
   try {
@@ -79,34 +90,52 @@ function isHourlyLimit(reason: string): boolean {
   return /hourly|hour/i.test(reason);
 }
 
-/** ms restantes de pausa para um anfitrião (0 = disjuntor fechado). */
-export function upstreamCooldownMs(url: string): number {
-  const state = breakers.get(hostOf(url));
-  if (!state) return 0;
-  return Math.max(0, state.openUntil - Date.now());
-}
+/* ────────────────────────── Pedidos simultâneos (single-flight) ────────────────────────── */
 
-/* ───────────────────────────────── fetch externo ───────────────────────────────── */
+/**
+ * Deduplicação de pedidos em voo: quando vários clientes pedem o mesmo URL
+ * ao mesmo tempo (abertura da app dispara previsão, qualidade do ar e grelha
+ * em paralelo), apenas uma chamada real é feita à fonte externa — as outras
+ * esperam o mesmo resultado. Isto corta drasticamente o consumo de quota
+ * gratuita em rajadas, sem alterar a semântica das respostas.
+ */
+const inFlight = new Map<string, Promise<unknown>>();
 
 export async function fetchExternal(url: string, timeoutMs: number = DEFAULT_TIMEOUT): Promise<unknown> {
-  // Disjuntor aberto: falha instantânea — as rotas seguem para a cache.
-  if (upstreamCooldownMs(url) > 0) {
-    throw new UpstreamError(COOLDOWN_MESSAGE, 429, 'quota-cooldown');
+  const pending = inFlight.get(url);
+  if (pending) return pending;
+  const promise = doFetchExternal(url, timeoutMs).finally(() => {
+    inFlight.delete(url);
+  });
+  inFlight.set(url, promise);
+  return promise;
+}
+
+async function doFetchExternal(url: string, timeoutMs: number): Promise<unknown> {
+  // Disjuntor aberto: falha instantânea — as rotas seguem para a cache ou
+  // para a fonte alternativa.
+  const state = breakers.get(hostOf(url));
+  if (state && Date.now() < state.openUntil) {
+    const kind = state.kind;
+    throw new UpstreamError(
+      state.message,
+      kind === 'quota' ? 429 : 503,
+      kind === 'quota' ? 'quota-cooldown' : 'unavailable-cooldown',
+    );
   }
   try {
     return await fetchOnce(url, timeoutMs);
   } catch (err) {
     // Uma única re-tentativa para falhas transitórias (rede, 5xx, resposta
-    // inválida). Erros de quota (429), timeouts e anfitriões inacessíveis
-    // (DNS/ligação recusada) não se repetem: repetir 429 desperdiça cota e
-    // repetir um anfitrião inacessível duplica a espera sem qualquer ganho.
-    if (
-      err instanceof UpstreamError &&
-      err.status !== 429 &&
-      err.reason !== 'timeout' &&
-      err.reason !== 'network'
-    ) {
-      await new Promise((resolve) => setTimeout(resolve, 700));
+    // inválida). Erros de quota (429) não se repetem: gastar cota de novo
+    // não resolve. Timeouts também não.
+    if (err instanceof UpstreamError && err.status !== 429 && err.reason !== 'timeout') {
+      // Falha de rede transitória (ligação recusada num instante, DNS em
+      // solavanco): re-tentativa rápida de 400 ms — a medida de que a falha
+      // era efémera. Se falhar de novo, o disjuntor de 3 min abre e os
+      // pedidos seguintes falham instantaneamente (sem martelar a fonte).
+      const delayMs = err.reason === 'network' ? 400 : 700;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
       return fetchOnce(url, timeoutMs);
     }
     throw err;
@@ -156,10 +185,14 @@ async function fetchOnce(url: string, timeoutMs: number): Promise<unknown> {
   } catch (err) {
     if (err instanceof UpstreamError) throw err;
     if (err instanceof Error && err.name === 'AbortError') {
+      // Timeout: abrir pausa curta para não repetir a espera em cada pedido.
+      openShortBreaker(host);
       throw new UpstreamError('Timeout da fonte externa', 504, 'timeout');
     }
     // Falha ao nível da ligação (DNS, ligação recusada, rede inacessível):
-    // marcada como 'network' — repetir no mesmo pedido não resolve.
+    // marcada como 'network' — quem chama decide a re-tentativa rápida; se
+    // persistir, o disjuntor de 3 min abre e os pedidos falham instantâneos.
+    openShortBreaker(host);
     throw new UpstreamError(err instanceof Error ? err.message : 'Erro de rede', 502, 'network');
   } finally {
     clearTimeout(timer);
@@ -173,7 +206,14 @@ function maybeOpenBreaker(host: string, status: number, reason: string): void {
   const existing = breakers.get(host);
   // Nunca encurtar uma pausa já em curso.
   const openUntil = Math.max(Date.now() + cooldown, existing?.openUntil ?? 0);
-  breakers.set(host, { openUntil, reason: COOLDOWN_MESSAGE });
+  breakers.set(host, { openUntil, message: COOLDOWN_MESSAGE, kind: 'quota' });
+}
+
+/** Abre uma pausa curta quando o anfitrião está inacessível (timeout/rede). */
+function openShortBreaker(host: string): void {
+  const existing = breakers.get(host);
+  const openUntil = Math.max(Date.now() + SHORT_COOLDOWN_MS, existing?.openUntil ?? 0);
+  breakers.set(host, { openUntil, message: UNAVAILABLE_MESSAGE, kind: 'unavailable' });
 }
 
 /** Idade legível (pt-PT): «há 12 min», «há 3 h», «há 2 dias». */
@@ -198,8 +238,8 @@ export function upstreamStaleNotice(err: unknown, subject: string, fetchedAtMs?:
     if (err.reason === 'quota-cooldown' || err.status === 429) {
       return `${subject} em cache${age} — limite gratuito de utilização da fonte atingido; a atualização retoma automaticamente.`;
     }
-    if (err.reason === 'timeout') {
-      return `${subject} em cache${age} — a fonte demorou a responder; a atualizar automaticamente.`;
+    if (err.reason === 'timeout' || err.reason === 'unavailable-cooldown') {
+      return `${subject} em cache${age} — a fonte está temporariamente inacessível; a atualizar automaticamente.`;
     }
   }
   return `${subject} em cache${age} — falha breve da fonte; a atualizar automaticamente.`;

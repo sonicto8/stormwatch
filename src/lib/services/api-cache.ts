@@ -10,7 +10,13 @@ import type {
 } from '@/lib/types';
 
 export const forecastCache = new ServerCache<ForecastBundle>();
-export const airQualityCache = new ServerCache<AirQualityBundle>();
+/**
+ * Qualidade do ar: a fonte atualiza os valores a cada hora. TTL de 60 min
+ * mantém os dados corretos e reduz ~6× as chamadas a
+ * air-quality-api.open-meteo.com — cuja quota gratuita diária esgota
+ * facilmente em ambientes partilhados.
+ */
+export const airQualityCache = new ServerCache<AirQualityBundle>(60 * 60 * 1000);
 export const ipmaCache = new ServerCache<IpmaWarning[]>();
 export const radarCache = new ServerCache<RadarBundle>();
 export const gridCache = new ServerCache<GridPoint[]>();

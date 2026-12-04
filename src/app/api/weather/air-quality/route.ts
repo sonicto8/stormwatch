@@ -59,6 +59,9 @@ export async function GET(req: Request): Promise<Response> {
     await persistCache(`air:${key}`, bundle, now);
     return Response.json({ data: bundle, notice: null });
   } catch (err) {
+    // Diagnóstico servidor: a falha real (fonte, schema ou persistência)
+    // fica visível nos registos em vez de se transformar num 502 opaco.
+    console.error('[air-quality] falha a montante:', err instanceof Error ? err.message : err);
     const entry = airQualityCache.staleEntryFor(key);
     let stale = entry?.data ?? (await loadPersistedCache<AirQualityBundle>(`air:${key}`));
     let fetchedAt = entry?.fetchedAt ?? (await loadPersistedFetchedAt(`air:${key}`));
