@@ -183,7 +183,7 @@ export function AppShell() {
 
           <footer className="mt-auto hidden lg:block px-1 pb-6 pt-2">
             <p className="text-[11px] text-atmos">
-              STORMWATCH · Dados em tempo real de Open-Meteo, IPMA e RainViewer · Cache de 10 minutos ·{' '}
+              STORMWATCH · Dados em tempo real de Open-Meteo, IPMA e RainViewer · Fonte alternativa wttr.in · Cache inteligente (10–60 min) ·{' '}
               <span className={online ? 'text-signal' : 'text-amber'}>{online ? 'Ligado' : 'Offline'}</span>
             </p>
           </footer>

@@ -16,6 +16,7 @@ A STORMWATCH é uma aplicação web meteorológica para Portugal que corre no na
 | Avisos e alertas oficiais (amarelo / laranja / vermelho) | IPMA |
 | Radares de chuva e mapas | RainViewer |
 | Pesquisa de cidades | Open-Meteo Geocoding |
+| Fonte alternativa da previsão (se o Open-Meteo atingir o limite) | wttr.in |
 
 Tudo passa pelo servidor da aplicação (com cache de 10 minutos e validação de dados) — o teu telemóvel nunca fala diretamente com as fontes externas. Se a internet falhar, a app mostra os últimos dados guardados e avisa «Offline».
 
