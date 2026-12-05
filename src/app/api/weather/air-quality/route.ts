@@ -3,9 +3,10 @@ import {
   airQualityCache,
   loadPersistedCache,
   loadPersistedFetchedAt,
+  loadNearestPersistedAir,
   persistCache,
 } from '@/lib/services/api-cache';
-import { fetchExternal, maybeStaleNotice } from '@/lib/services/upstream';
+import { fetchExternal, maybeStaleNotice, formatCacheAge } from '@/lib/services/upstream';
 import type { AirQualityBundle } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,19 @@ function buildUrl(lat: number, lon: number): string {
 /** Chave arredondada a 2 decimais (~1 km), igual à da previsão. */
 function cacheKey(lat: number, lon: number): string {
   return `${lat.toFixed(2)},${lon.toFixed(2)}`;
+}
+
+/**
+ * Raio máximo para o recurso final à cache da localização mais próxima. A
+ * qualidade do ar varia mais localmente do que o tempo (fontes pontuais,
+ * tráfego urbano), pelo que o raio é mais apertado do que o da previsão.
+ */
+const NEAREST_RADIUS_KM = 20;
+
+function nearestCacheNotice(distanceKm: number, fetchedAt: number | null): string {
+  const dist = Number.isInteger(distanceKm) ? `${distanceKm}` : distanceKm.toFixed(0);
+  const age = typeof fetchedAt === 'number' ? `, dados de há ${formatCacheAge(fetchedAt)}` : '';
+  return `Qualidade do ar da área mais próxima em cache (a ${dist} km${age}) — a fonte externa falhou para esta localização; a atualização retoma automaticamente.`;
 }
 
 /** Revalidação em segundo plano (stale-while-revalidate) para a qualidade do ar. */
@@ -70,6 +84,20 @@ export async function GET(req: Request): Promise<Response> {
       const legacyKey = `${lat.toFixed(3)},${lon.toFixed(3)}`;
       stale = await loadPersistedCache<AirQualityBundle>(`air:${legacyKey}`);
       fetchedAt = await loadPersistedFetchedAt(`air:${legacyKey}`);
+    }
+    if (!stale) {
+      // Última linha de defesa: cache de qualidade do ar da localização mais
+      // próxima (raio curto — o ar varia mais localmente do que o tempo).
+      // Sem esta rede de segurança, o cartão ficava indisponível sempre que a
+      // quota diária da fonte se esgotasse antes de existir cache própria.
+      const nearest = await loadNearestPersistedAir<AirQualityBundle>(lat, lon, NEAREST_RADIUS_KM);
+      if (nearest) {
+        void refreshFromUpstream(lat, lon, key);
+        return Response.json({
+          data: { ...nearest.data, source: 'cache-server' as const },
+          notice: nearestCacheNotice(nearest.distanceKm, nearest.fetchedAt),
+        });
+      }
     }
     if (stale) {
       void refreshFromUpstream(lat, lon, key);

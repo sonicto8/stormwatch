@@ -76,7 +76,7 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
-export interface NearestPersistedForecast<T> {
+export interface NearestPersisted<T> {
   data: T;
   fetchedAt: number;
   /** Distância entre a localização pedida e a localização em cache (km). */
@@ -84,27 +84,29 @@ export interface NearestPersistedForecast<T> {
 }
 
 /**
- * Última linha de defesa da previsão: quando ambas as fontes externas falham
- * e não existe cache para a localização exata, procura a cache de previsão
- * mais próxima dentro do raio máximo (sistemas meteorológicos têm escala
- * sinótica — tempo a ~40 km é praticamente o mesmo). Devolve null quando não
- * há nenhuma cache de previsão utilizável no raio.
+ * Última linha de defesa das rotas meteorológicas: quando as fontes externas
+ * falham e não existe cache para a localização exata, procura no inventário
+ * persistido a cache da fonte pedida mais próxima dentro do raio máximo
+ * (sistemas meteorológicos têm escala sinótica — tempo a ~40 km é praticamente
+ * o mesmo; a qualidade do ar varia mais localmente, pelo que as rotas usam um
+ * raio menor). Devolve null quando não há nenhuma cache utilizável no raio.
  */
-export async function loadNearestPersistedForecast<T>(
+async function loadNearestPersisted<T>(
+  source: 'forecast' | 'air',
   lat: number,
   lon: number,
   maxRadiusKm: number,
-): Promise<NearestPersistedForecast<T> | null> {
+): Promise<NearestPersisted<T> | null> {
   try {
     const { db } = await import('@/lib/db');
     const rows = await db.weatherCache.findMany({
-      where: { key: { startsWith: `${CACHE_KEY_PREFIX}forecast:` } },
+      where: { key: { startsWith: `${CACHE_KEY_PREFIX}${source}:` } },
     });
-    const exact = `${CACHE_KEY_PREFIX}forecast:${lat.toFixed(2)},${lon.toFixed(2)}`;
-    let best: NearestPersistedForecast<T> | null = null;
+    const exact = `${CACHE_KEY_PREFIX}${source}:${lat.toFixed(2)},${lon.toFixed(2)}`;
+    let best: NearestPersisted<T> | null = null;
     for (const row of rows) {
       if (row.key === exact) continue; // A cache exata já foi tentada pelo chamador.
-      const suffix = row.key.slice(CACHE_KEY_PREFIX.length + 'forecast:'.length);
+      const suffix = row.key.slice(CACHE_KEY_PREFIX.length + source.length + 1);
       const [keyLat, keyLon] = suffix.split(',').map(Number);
       if (!Number.isFinite(keyLat) || !Number.isFinite(keyLon)) continue;
       const distanceKm = haversineKm(lat, lon, keyLat, keyLon);
@@ -120,4 +122,22 @@ export async function loadNearestPersistedForecast<T>(
   } catch {
     return null;
   }
+}
+
+/** Cache de previsão da localização mais próxima (raio tipicamente 40 km). */
+export function loadNearestPersistedForecast<T>(
+  lat: number,
+  lon: number,
+  maxRadiusKm: number,
+): Promise<NearestPersisted<T> | null> {
+  return loadNearestPersisted('forecast', lat, lon, maxRadiusKm);
+}
+
+/** Cache de qualidade do ar da localização mais próxima (raio tipicamente 20 km). */
+export function loadNearestPersistedAir<T>(
+  lat: number,
+  lon: number,
+  maxRadiusKm: number,
+): Promise<NearestPersisted<T> | null> {
+  return loadNearestPersisted('air', lat, lon, maxRadiusKm);
 }
