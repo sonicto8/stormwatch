@@ -35,8 +35,10 @@ Regras de superfície:
 
 As fontes externas gratuitas (Open-Meteo, IPMA, RainViewer) podem esgotar a quota diária ou falhar brevemente. Nesses casos a aplicação **degrada com elegância** — nunca mostra um ecrã vazio:
 
+- **Fonte alternativa (wttr.in)** — se o Open-Meteo estiver indisponível (limite diário, sobrecarga ou falha), a previsão, os mapas da grelha e as favoritas passam automaticamente ao wttr.in (dados reais, horizonte de 3 dias, sem passo de 15 minutos), com um banner informativo. Quando a fonte principal recupera, a app volta ao horizonte completo de 7 dias sozinha.
 - **Cache em três camadas** — memória no servidor (10 min) + base de dados persistente no servidor (WeatherCache) + snapshot no dispositivo (IndexedDB, 24 h).
 - **Disjuntor de quota** — quando uma fonte devolve 429, as chamadas seguintes falham instantaneamente durante uma pausa curta, em vez de martelar a fonte e tornar cada pedido lento.
+- **Disjuntor de inacessibilidade** — timeouts e anfitriões inacessíveis (DNS, ligação recusada) abrem uma pausa curta de 3 minutos: os pedidos seguintes falham de imediato e servem cache, sem esperar 10 s por um anfitrião que não responde.
 - **Stale-while-revalidate** — ao responder com cache, o servidor refresca em segundo plano: o pedido seguinte já traz dados novos.
 - **Falhas de rede sem re-tentativa** — anfitrião inacessível (DNS, ligação recusada) não é re-tentado dentro do mesmo pedido: a resposta vai logo para a cache, sem duplicar a espera.
 - **Aviso discreto e temporário** — um banner âmbar informa «dados em cache há X min», fecha com o botão X, esconde-se sozinho ao fim de 20 s e desaparece quando os dados voltam a ser atualizados. Cache com menos de 2 h não mostra aviso.
@@ -107,7 +109,7 @@ Sonda o IPMA a cada **5 minutos**, deteta avisos novos (diff), mantém um stream
 
 ### O estado «em cache» quando a fonte atinge o limite
 
-Quando a fonte externa (Open-Meteo) devolve `429 Daily API request limit exceeded`, a aplicação **não falha**: serve os últimos dados válidos (memória + base de dados) e recupera sozinha. Comportamento:
+Quando a fonte externa (Open-Meteo) devolve `429 Daily API request limit exceeded`, a aplicação **não falha**: passa à **fonte alternativa wttr.in** (3 dias, com banner informativo) e, se esta também falhar, serve os últimos dados válidos (memória + base de dados) e recupera sozinha. Comportamento:
 
 - **Cache com menos de 2 horas** — degradação silenciosa: nenhum aviso é mostrado (os dados são praticamente atuais); apenas o rodapé de fontes continua a indicar a origem.
 - **Cache mais antiga** — aviso informativo com a idade dos dados (ex.: «Previsão em cache (há 3 h) — limite gratuito de utilização da fonte atingido; a atualização retoma automaticamente.»).
@@ -187,7 +189,7 @@ mini-services/comment-service ── porta 3010 (socket.io) · 3004 (interno, lo
   └─ Difusão `comment:new` a todos os clientes ligados
 ```
 
-**Fontes de dados (apenas estas):** Open-Meteo (forecast, air-quality, geocoding), IPMA (avisos oficiais + distritos), RainViewer (radar). Nenhuma chamada externa direta do browser — tudo passa por route handlers com cache de 10 minutos e validação Zod.
+**Fontes de dados (apenas estas):** Open-Meteo (forecast, air-quality, geocoding), IPMA (avisos oficiais + distritos), RainViewer (radar) e wttr.in (fonte alternativa da previsão, usada só quando o Open-Meteo está indisponível). Nenhuma chamada externa direta do browser — tudo passa por route handlers com cache de 10 minutos e validação Zod.
 
 ## Testes
 

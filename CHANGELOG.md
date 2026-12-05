@@ -3,6 +3,24 @@
 Todas as alterações notáveis do STORMWATCH são documentadas neste ficheiro.
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/).
 
+## [1.4.4] — 2026-12-04
+
+### A qualidade do ar também nunca fica sem rede de segurança
+
+- **Cache da área mais próxima para a qualidade do ar**: o mesmo mecanismo da previsão (v1.4.3) passa a proteger o cartão de qualidade do ar. Quando a fonte (que tem quota própria e esgotou hoje o limite diário) falha e não existe cache para a localização exata, o servidor procura a cache de ar mais próxima dentro de 20 km — raio mais apertado do que o da previsão, porque o ar varia mais localmente (tráfego, fontes pontuais). Responde com os dados e um aviso claro («Qualidade do ar da área mais próxima em cache (a X km) — a fonte externa falhou para esta localização; a atualização retoma automaticamente.»).
+- A função de seleção passou a ser genérica (`forecast` / `air`), com um invólucro por fonte; a distância continua a ser calculada por haversine.
+
+## [1.4.3] — 2026-12-04
+
+### A previsão nunca devolve erro, mesmo no pior cenário
+
+- **Cache da área mais próxima (última linha de defesa)**: até agora, se o Open-Meteo e o wttr.in falhassem em simultâneo e não existisse cache para a localização exata (primeira visita a uma cidade nova, por exemplo), a rota respondia 502 e o cartão ficava sem previsão. Agora, nesse cenário, o servidor procura no inventário persistido a cache de previsão mais próxima dentro de 40 km (sistemas meteorológicos têm escala sinótica — tempo a essa distância é praticamente o mesmo) e responde com ela e um aviso claro («Previsão da área mais próxima em cache (a X km) — as fontes externas falharam para esta localização; a atualização retoma automaticamente.»). Enquanto existir qualquer cache de previsão no servidor, a app nunca fica sem previsão.
+- Em paralelo, a revalidação em segundo plano continua a tentar recuperar a fonte principal para a localização pedida — recuperada a fonte, os dados passam a ser os da localização exata sem intervenção.
+
+### Testes
+
+- Nova suite da cache de localização mais próxima (5 testes): seleção por distância (haversine), exclusão fora do raio, exclusão da chave exata e de chaves inválidas, tolerância a payloads corrompidos. Suite completa: 128 testes a passar.
+
 ## [1.4.2] — 2026-12-04
 
 ### Correção da falha de previsão em produção
